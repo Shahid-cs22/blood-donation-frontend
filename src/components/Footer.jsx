@@ -178,15 +178,15 @@ export default function Footer() {
         <div className="mt-12 pt-8 border-t border-slate-200 flex flex-col sm:flex-row items-center justify-between text-xs text-slate-500 gap-4">
           <p>© {new Date().getFullYear()} Blood Hero Organization. All rights reserved.</p>
           
-          {/* Creator Profile Hover Popover */}
+          {/* Community Organization Link & Hover Popover */}
           <div className="relative group">
             <a
-              href="https://shahidinfo.vercel.app/"
+              href="https://masjid-ety.vercel.app/"
               target="_blank"
               rel="noopener noreferrer"
               className="inline-flex items-center gap-1.5 text-slate-500 hover:text-brand-red transition-colors font-medium group-hover:underline cursor-pointer"
             >
-              <span>Built with care for humanity</span>
+              <span>Rahmanya Ilaingar Mandram</span>
               <Heart className="w-3.5 h-3.5 text-brand-red fill-brand-red animate-pulse" />
             </a>
 
@@ -194,33 +194,33 @@ export default function Footer() {
             <div className="absolute bottom-full left-1/2 -translate-x-1/2 mb-3 w-[calc(100vw-2rem)] max-w-xs sm:w-72 bg-white rounded-2xl p-4 shadow-xl border border-slate-200 opacity-0 invisible group-hover:opacity-100 group-hover:visible transition-all duration-300 transform group-hover:translate-y-0 translate-y-2 pointer-events-none group-hover:pointer-events-auto z-50">
               <div className="flex items-center gap-3 mb-3">
                 <div className="w-11 h-11 rounded-xl bg-gradient-to-tr from-slate-900 to-brand-red text-white font-black flex items-center justify-center text-sm shadow-sm shrink-0">
-                  MS
+                  RIM
                 </div>
                 <div className="min-w-0 text-left">
                   <div className="flex items-center gap-1.5">
                     <h4 className="font-extrabold text-sm text-slate-900 truncate">
-                      Mohammed Shahid
+                      Rahmanya Ilaingar Mandram
                     </h4>
-                    <span className="w-2 h-2 rounded-full bg-emerald-500 animate-ping shrink-0" title="Available" />
+                    <span className="w-2 h-2 rounded-full bg-emerald-500 animate-ping shrink-0" title="Active" />
                   </div>
                   <p className="text-[11px] text-slate-500 font-semibold truncate">
-                    Software Developer
+                    Community Welfare Network
                   </p>
                 </div>
               </div>
 
               <div className="p-2.5 rounded-xl bg-slate-50 border border-slate-100 mb-3 text-[11px] text-slate-600 flex items-center gap-1.5 text-left">
                 <Globe className="w-3.5 h-3.5 text-brand-red shrink-0" />
-                <span className="font-mono truncate">www.shahidinfo.com</span>
+                <span className="font-mono truncate">masjid-ety.vercel.app</span>
               </div>
 
               <a
-                href="https://shahidinfo.vercel.app/"
+                href="https://masjid-ety.vercel.app/"
                 target="_blank"
                 rel="noopener noreferrer"
                 className="w-full py-2 px-3 rounded-xl bg-brand-red text-white text-xs font-bold flex items-center justify-center gap-1.5 hover:bg-red-700 transition-all shadow-sm"
               >
-                <span>Visit Portfolio Profile</span>
+                <span>Visit Website</span>
                 <ExternalLink className="w-3.5 h-3.5" />
               </a>
 
