@@ -28,6 +28,7 @@ import { bloodRequestService } from '../services/bloodRequestService';
 import { campService } from '../services/campService';
 import { contactRequestService } from '../services/contactRequestService';
 import StatCard from '../components/StatCard';
+import ShareRequestButton from '../components/ShareRequestButton';
 
 export default function UserDashboard() {
   const { user, donorProfile, isDonor, updateDonorLocally, logout } = useAuth();
@@ -733,17 +734,20 @@ export default function UserDashboard() {
                         </span>
                       </div>
 
-                      {/* Matched Donors Pill Counter */}
-                      <div className="p-3 bg-slate-50 border border-slate-200 rounded-xl flex items-center justify-between text-xs">
+                      {/* Matched Donors Pill Counter & Share */}
+                      <div className="p-3 bg-slate-50 border border-slate-200 rounded-xl flex items-center justify-between gap-3 flex-wrap text-xs">
                         <span className="font-bold text-slate-700">
                           Matched Donors: {req.matchedDonors?.length || 0}
                         </span>
-                        <Link
-                          to={`/donors?bloodGroup=${encodeURIComponent(req.bloodGroup)}`}
-                          className="font-bold text-brand-red hover:underline"
-                        >
-                          Find More Matching Donors →
-                        </Link>
+                        <div className="flex items-center gap-3">
+                          <ShareRequestButton request={req} variant="compact" />
+                          <Link
+                            to={`/donors?bloodGroup=${encodeURIComponent(req.bloodGroup)}`}
+                            className="font-bold text-brand-red hover:underline"
+                          >
+                            Find More Matching Donors →
+                          </Link>
+                        </div>
                       </div>
                     </div>
                   ))}

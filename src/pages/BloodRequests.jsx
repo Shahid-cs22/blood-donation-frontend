@@ -1,11 +1,14 @@
 import React, { useState, useEffect } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { PlusCircle, Search, AlertCircle, Droplet, Filter, RotateCcw } from 'lucide-react';
 import BloodRequestCard from '../components/BloodRequestCard';
 import LoadingSkeleton from '../components/LoadingSkeleton';
 import { bloodRequestService } from '../services/bloodRequestService';
 
 export default function BloodRequests() {
+  const [searchParams, setSearchParams] = useSearchParams();
+  const sharedRequestId = searchParams.get('requestId') || '';
+
   const [requests, setRequests] = useState([]);
   const [loading, setLoading] = useState(true);
   const [total, setTotal] = useState(0);
@@ -15,17 +18,18 @@ export default function BloodRequests() {
   // Filters
   const [priorityFilter, setPriorityFilter] = useState('All');
   const [bloodGroupFilter, setBloodGroupFilter] = useState('All');
-  const [search, setSearch] = useState('');
+  const [search, setSearch] = useState(sharedRequestId);
 
-  const fetchRequests = async () => {
+  const fetchRequests = async (overrideSearch) => {
     setLoading(true);
     try {
+      const effectiveSearch = overrideSearch !== undefined ? overrideSearch : search;
       const params = {
         page,
         limit: 12,
         priority: priorityFilter !== 'All' ? priorityFilter : undefined,
         bloodGroup: bloodGroupFilter !== 'All' ? bloodGroupFilter : undefined,
-        search: search || undefined
+        search: effectiveSearch || undefined
       };
       const res = await bloodRequestService.getAllRequests(params);
       if (res.success) {
@@ -41,8 +45,20 @@ export default function BloodRequests() {
   };
 
   useEffect(() => {
-    fetchRequests();
-  }, [priorityFilter, bloodGroupFilter, page]);
+    if (sharedRequestId) {
+      setSearch(sharedRequestId);
+      fetchRequests(sharedRequestId);
+    } else {
+      fetchRequests();
+    }
+  }, [priorityFilter, bloodGroupFilter, page, sharedRequestId]);
+
+  const handleClearSharedFilter = () => {
+    setSearch('');
+    setPage(1);
+    setSearchParams({});
+    fetchRequests('');
+  };
 
   const handleSearchSubmit = (e) => {
     e.preventDefault();
@@ -147,6 +163,22 @@ export default function BloodRequests() {
 
       </div>
 
+      {/* Shared Request Banner */}
+      {sharedRequestId && (
+        <div className="bg-red-50 border border-red-200 rounded-2xl px-5 py-3 flex items-center justify-between gap-3 text-xs">
+          <span className="font-semibold text-slate-800">
+            Showing shared blood request <strong className="font-mono text-brand-red">{sharedRequestId}</strong>
+          </span>
+          <button
+            type="button"
+            onClick={handleClearSharedFilter}
+            className="px-3 py-1.5 rounded-lg bg-white border border-red-200 text-brand-red font-bold hover:bg-red-100 transition-colors"
+          >
+            Show All Requests
+          </button>
+        </div>
+      )}
+
       {/* Grid */}
       {loading ? (
         <LoadingSkeleton count={6} />
@@ -170,7 +202,14 @@ export default function BloodRequests() {
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
           {requests.map((req) => (
-            <BloodRequestCard key={req._id} request={req} />
+            <BloodRequestCard
+              key={req._id}
+              request={req}
+              isHighlighted={
+                Boolean(sharedRequestId) &&
+                (req.requestId === sharedRequestId || req._id === sharedRequestId)
+              }
+            />
           ))}
         </div>
       )}

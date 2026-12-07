@@ -1,8 +1,9 @@
 import React from 'react';
-import { AlertCircle, MapPin, Calendar, Clock, User, ArrowRight } from 'lucide-react';
+import { MapPin, Calendar, ArrowRight } from 'lucide-react';
 import { Link } from 'react-router-dom';
+import ShareRequestButton from './ShareRequestButton';
 
-export default function BloodRequestCard({ request }) {
+export default function BloodRequestCard({ request, isHighlighted = false }) {
   const getPriorityStyle = (priority) => {
     switch (priority) {
       case 'Critical':
@@ -15,7 +16,13 @@ export default function BloodRequestCard({ request }) {
   };
 
   return (
-    <div className="bg-white rounded-2xl p-5 border border-slate-200 hover:border-red-300 shadow-xs hover:shadow-md transition-all duration-200 flex flex-col justify-between group">
+    <div
+      className={`bg-white rounded-2xl p-5 border shadow-xs hover:shadow-md transition-all duration-200 flex flex-col justify-between group ${
+        isHighlighted
+          ? 'border-brand-red ring-2 ring-brand-red/20'
+          : 'border-slate-200 hover:border-red-300'
+      }`}
+    >
       <div>
         
         {/* Top Header: Hospital & Priority Pill */}
@@ -79,14 +86,17 @@ export default function BloodRequestCard({ request }) {
 
       </div>
 
-      {/* Action CTA */}
-      <Link
-        to={`/donors?bloodGroup=${encodeURIComponent(request.bloodGroup)}`}
-        className="w-full py-2.5 px-4 rounded-xl text-xs font-bold bg-red-50 text-brand-red border border-red-200 hover:bg-brand-red hover:text-white transition-all flex items-center justify-center gap-2"
-      >
-        <span>View Matched Donors</span>
-        <ArrowRight className="w-3.5 h-3.5" />
-      </Link>
+      {/* Action CTAs */}
+      <div className="flex items-center gap-2">
+        <Link
+          to={`/donors?bloodGroup=${encodeURIComponent(request.bloodGroup)}`}
+          className="flex-1 py-2.5 px-4 rounded-xl text-xs font-bold bg-red-50 text-brand-red border border-red-200 hover:bg-brand-red hover:text-white transition-all flex items-center justify-center gap-2"
+        >
+          <span>View Matched Donors</span>
+          <ArrowRight className="w-3.5 h-3.5" />
+        </Link>
+        <ShareRequestButton request={request} />
+      </div>
     </div>
   );
 }
