@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
-import { Droplet, Mail, Lock, ArrowRight, ShieldCheck, User } from 'lucide-react';
+import { Droplet, Mail, ArrowRight } from 'lucide-react';
+import PasswordInput from '../components/PasswordInput';
 import toast from 'react-hot-toast';
 import { authService } from '../services/authService';
 import { useAuth } from '../context/AuthContext';
@@ -53,11 +54,6 @@ export default function Login() {
     }
   };
 
-  const handleFillAdmin = () => {
-    setEmail('moh.shahid2004@gmail.com');
-    setPassword('shahidrt@ety');
-  };
-
   return (
     <div className="min-h-screen py-16 px-4 sm:px-6 flex items-center justify-center bg-slate-50">
       <div className="max-w-md w-full bg-white rounded-2xl p-8 border border-slate-200 shadow-xl space-y-6">
@@ -78,23 +74,6 @@ export default function Login() {
           <p className="text-xs text-slate-500">
             Sign in to manage your donations, blood requests, and donor profile.
           </p>
-        </div>
-
-        {/* Admin Quick Fill Helper */}
-        <div className="p-3 bg-slate-50 rounded-xl border border-slate-200 flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <ShieldCheck className="w-4 h-4 text-brand-red" />
-            <span className="text-xs font-bold text-slate-700">
-              Admin Access
-            </span>
-          </div>
-          <button
-            type="button"
-            onClick={handleFillAdmin}
-            className="py-1 px-2.5 rounded-lg bg-white border border-slate-200 text-[11px] font-bold text-brand-red hover:bg-red-50 transition-all shadow-xs"
-          >
-            Fill Admin Credentials
-          </button>
         </div>
 
         {/* Form */}
@@ -128,17 +107,11 @@ export default function Login() {
                 Forgot Password?
               </Link>
             </div>
-            <div className="relative">
-              <Lock className="w-4 h-4 text-slate-400 absolute left-4 top-1/2 -translate-y-1/2" />
-              <input
-                type="password"
-                required
-                placeholder="Enter password"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                className="w-full pl-11 pr-4 py-2.5 rounded-xl border border-slate-200 bg-white text-slate-900 text-sm focus:border-brand-red focus:ring-1 focus:ring-brand-red outline-none"
-              />
-            </div>
+            <PasswordInput
+              placeholder="Enter password"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+            />
           </div>
 
           <button

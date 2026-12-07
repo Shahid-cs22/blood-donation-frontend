@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { useLocation, useNavigate, Link } from 'react-router-dom';
-import { Lock, ArrowRight, ArrowLeft, KeyRound, Sparkles } from 'lucide-react';
+import { ArrowRight, ArrowLeft, KeyRound, Sparkles } from 'lucide-react';
+import PasswordInput from '../components/PasswordInput';
 import toast from 'react-hot-toast';
 import { authService } from '../services/authService';
 
@@ -117,34 +118,24 @@ export default function ResetPassword() {
             <label className="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1.5">
               New Password
             </label>
-            <div className="relative">
-              <Lock className="w-4 h-4 text-slate-400 absolute left-4 top-1/2 -translate-y-1/2" />
-              <input
-                type="password"
-                required
-                placeholder="At least 6 characters"
-                value={newPassword}
-                onChange={(e) => setNewPassword(e.target.value)}
-                className="w-full pl-11 pr-4 py-2.5 rounded-xl border border-slate-200 bg-white text-slate-900 text-sm focus:border-brand-red focus:ring-2 focus:ring-brand-red/20 outline-none transition-colors"
-              />
-            </div>
+            <PasswordInput
+              placeholder="At least 6 characters"
+              value={newPassword}
+              onChange={(e) => setNewPassword(e.target.value)}
+              className="w-full pl-11 pr-11 py-2.5 rounded-xl border border-slate-200 bg-white text-slate-900 text-sm focus:border-brand-red focus:ring-2 focus:ring-brand-red/20 outline-none transition-colors"
+            />
           </div>
 
           <div>
             <label className="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1.5">
               Confirm New Password
             </label>
-            <div className="relative">
-              <Lock className="w-4 h-4 text-slate-400 absolute left-4 top-1/2 -translate-y-1/2" />
-              <input
-                type="password"
-                required
-                placeholder="Re-enter new password"
-                value={confirmPassword}
-                onChange={(e) => setConfirmPassword(e.target.value)}
-                className="w-full pl-11 pr-4 py-2.5 rounded-xl border border-slate-200 bg-white text-slate-900 text-sm focus:border-brand-red focus:ring-2 focus:ring-brand-red/20 outline-none transition-colors"
-              />
-            </div>
+            <PasswordInput
+              placeholder="Re-enter new password"
+              value={confirmPassword}
+              onChange={(e) => setConfirmPassword(e.target.value)}
+              className="w-full pl-11 pr-11 py-2.5 rounded-xl border border-slate-200 bg-white text-slate-900 text-sm focus:border-brand-red focus:ring-2 focus:ring-brand-red/20 outline-none transition-colors"
+            />
           </div>
 
           <button
