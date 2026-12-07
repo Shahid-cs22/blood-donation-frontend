@@ -65,6 +65,11 @@ export const adminService = {
     return response.data;
   },
 
+  importDonors: async (payload) => {
+    const response = await api.post('/admin/donors/import', payload);
+    return response.data;
+  },
+
   exportCsvUrl: (type) => {
     const token = localStorage.getItem('token');
     const baseUrl = import.meta.env.VITE_API_URL || '/api';

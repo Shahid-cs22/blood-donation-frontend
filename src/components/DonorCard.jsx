@@ -27,7 +27,7 @@ export default function DonorCard({ donor, onRequestContact }) {
                 <ShieldCheck className="w-4 h-4 text-emerald-600 shrink-0" title="Verified Volunteer" />
               </div>
               <p className="text-[11px] font-medium text-slate-500">
-                {donor.age} yrs • {donor.gender}
+                {donor.age} yrs{donor.gender && donor.gender !== 'Not Specified' ? ` • ${donor.gender}` : ''}
               </p>
             </div>
           </div>

@@ -50,7 +50,7 @@ export default function BloodRequests() {
     fetchRequests();
   };
 
-  const bloodGroups = ['All', 'A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-'];
+  const bloodGroups = ['All', 'A+', 'A-', 'A1+', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-'];
   const priorities = ['All', 'Critical', 'Urgent', 'Normal'];
 
   return (

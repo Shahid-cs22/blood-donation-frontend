@@ -13,7 +13,9 @@ import {
   Search,
   Activity,
   Layers,
-  BarChart3
+  BarChart3,
+  Upload,
+  X
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { adminService } from '../services/adminService';
@@ -37,6 +39,12 @@ export default function AdminDashboard() {
 
   // Camp Creation Modal state
   const [showCampModal, setShowCampModal] = useState(false);
+
+  // Donor JSON Import Modal state
+  const [showImportModal, setShowImportModal] = useState(false);
+  const [importJsonText, setImportJsonText] = useState('');
+  const [importing, setImporting] = useState(false);
+  const [importResult, setImportResult] = useState(null);
   const [campForm, setCampForm] = useState({
     campName: '',
     description: '',
@@ -135,6 +143,47 @@ export default function AdminDashboard() {
       }
     } catch (err) {
       toast.error('Failed to update status.');
+    }
+  };
+
+  // Import Donors JSON
+  const handleImportFileChange = (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = (ev) => {
+      setImportJsonText(String(ev.target?.result || ''));
+      setImportResult(null);
+    };
+    reader.readAsText(file);
+  };
+
+  const handleImportDonors = async (e) => {
+    e.preventDefault();
+    if (!importJsonText.trim()) {
+      toast.error('Please upload a JSON file or paste JSON donor data.');
+      return;
+    }
+    let parsed;
+    try {
+      parsed = JSON.parse(importJsonText);
+    } catch {
+      toast.error('Invalid JSON format. Please check the file contents.');
+      return;
+    }
+
+    setImporting(true);
+    try {
+      const res = await adminService.importDonors(parsed);
+      if (res.success) {
+        setImportResult(res.summary);
+        toast.success(res.message);
+        await Promise.all([loadAdminStats(), loadTabContent()]);
+      }
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Failed to import donors.');
+    } finally {
+      setImporting(false);
     }
   };
 
@@ -255,8 +304,8 @@ export default function AdminDashboard() {
             <h3 className="text-base font-bold text-slate-900 mb-4">
               Registered Donors by Blood Group
             </h3>
-            <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-3">
-              {['A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-'].map((bg) => {
+            <div className="grid grid-cols-3 sm:grid-cols-5 lg:grid-cols-9 gap-3">
+              {['A+', 'A-', 'A1+', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-'].map((bg) => {
                 const found = bloodGroups.find(b => b._id === bg);
                 const count = found ? found.count : 0;
                 return (
@@ -357,10 +406,20 @@ export default function AdminDashboard() {
       {/* 3. DONOR RECORDS */}
       {tab === 'donors' && (
         <div className="bg-white rounded-2xl p-6 border border-slate-200 shadow-xs space-y-4 animate-in fade-in">
-          <div className="flex items-center justify-between pb-3 border-b border-slate-100">
+          <div className="flex items-center justify-between pb-3 border-b border-slate-100 gap-3 flex-wrap">
             <h3 className="text-lg font-bold text-slate-900">
               Donor Directory (Admin Unmasked View - {donorList.length})
             </h3>
+            <button
+              onClick={() => {
+                setImportResult(null);
+                setShowImportModal(true);
+              }}
+              className="px-4 py-2 rounded-xl bg-brand-red text-white text-xs font-bold hover:bg-red-700 transition-all flex items-center gap-1.5 shadow-xs"
+            >
+              <Upload className="w-3.5 h-3.5" />
+              <span>Import JSON</span>
+            </button>
           </div>
 
           <div className="overflow-x-auto -mx-6 px-6 sm:mx-0 sm:px-0">
@@ -511,6 +570,88 @@ export default function AdminDashboard() {
                 </p>
               </div>
             ))}
+          </div>
+        </div>
+      )}
+
+      {/* MODAL: IMPORT DONORS JSON */}
+      {showImportModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-slate-900/40 backdrop-blur-xs">
+          <div className="bg-white rounded-2xl max-w-lg w-full p-5 sm:p-8 shadow-2xl border border-slate-200 space-y-4 max-h-[85vh] overflow-y-auto relative">
+            <button
+              type="button"
+              onClick={() => setShowImportModal(false)}
+              className="absolute top-5 right-5 p-1.5 rounded-full text-slate-400 hover:text-slate-600 hover:bg-slate-100"
+            >
+              <X className="w-4 h-4" />
+            </button>
+            <div>
+              <h3 className="text-xl font-bold text-slate-900">
+                Import Donors from JSON
+              </h3>
+              <p className="text-xs text-slate-500 mt-1">
+                Upload a Firebase RTDB export JSON or paste donor records. Existing records are updated idempotently.
+              </p>
+            </div>
+
+            <form onSubmit={handleImportDonors} className="space-y-4">
+              <div>
+                <label className="block text-xs font-bold uppercase mb-1.5 text-slate-700">
+                  Select JSON File
+                </label>
+                <input
+                  type="file"
+                  accept=".json,application/json"
+                  onChange={handleImportFileChange}
+                  className="w-full text-xs text-slate-600 file:mr-3 file:py-2 file:px-4 file:rounded-xl file:border-0 file:text-xs file:font-bold file:bg-red-50 file:text-brand-red hover:file:bg-red-100"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold uppercase mb-1.5 text-slate-700">
+                  Or Paste JSON Payload
+                </label>
+                <textarea
+                  rows={6}
+                  placeholder='{ "donors": { "001": { "name": "...", "bloodGroup": "B+", ... } } }'
+                  value={importJsonText}
+                  onChange={(e) => setImportJsonText(e.target.value)}
+                  className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white text-slate-900 text-xs font-mono outline-none focus:border-brand-red focus:ring-1 focus:ring-brand-red"
+                />
+              </div>
+
+              {importResult && (
+                <div className="p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 text-xs text-emerald-900 space-y-1">
+                  <p className="font-bold">
+                    Processed {importResult.totalProcessed}: {importResult.created} created, {importResult.updated} updated, {importResult.skipped} skipped ({importResult.usersCreated} users created)
+                  </p>
+                  {importResult.errors?.length > 0 && (
+                    <ul className="list-disc list-inside text-rose-700">
+                      {importResult.errors.map((err, i) => (
+                        <li key={i}>{err.name || err.externalId}: {err.error}</li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
+              )}
+
+              <div className="flex justify-end gap-2 pt-3 border-t border-slate-100">
+                <button
+                  type="button"
+                  onClick={() => setShowImportModal(false)}
+                  className="px-4 py-2 rounded-xl text-xs font-bold text-slate-600 hover:bg-slate-100"
+                >
+                  Close
+                </button>
+                <button
+                  type="submit"
+                  disabled={importing}
+                  className="px-6 py-2 rounded-xl bg-brand-red text-white text-xs font-bold hover:bg-red-700 shadow-xs disabled:opacity-50"
+                >
+                  {importing ? 'Importing...' : 'Run Import'}
+                </button>
+              </div>
+            </form>
           </div>
         </div>
       )}

@@ -6,9 +6,16 @@ const BLOOD_GROUPS_DATA = [
   {
     group: 'A+',
     rh: 'Positive',
-    giveTo: ['A+', 'AB+'],
-    receiveFrom: ['A+', 'A-', 'O+', 'O-'],
+    giveTo: ['A+', 'A1+', 'AB+'],
+    receiveFrom: ['A+', 'A1+', 'A-', 'O+', 'O-'],
     rarity: 'Common (34%)'
+  },
+  {
+    group: 'A1+',
+    rh: 'Subgroup +',
+    giveTo: ['A1+', 'A+', 'AB+'],
+    receiveFrom: ['A1+', 'A+', 'A-', 'O+', 'O-'],
+    rarity: 'Subgroup of A+'
   },
   {
     group: 'A-',
@@ -72,15 +79,15 @@ export default function BloodGroupMatrix() {
           Compatibility Matrix
         </span>
         <h3 className="text-2xl sm:text-3xl font-extrabold text-slate-900 mt-2">
-          Explore All 8 Blood Groups
+          Explore Blood Group Compatibility
         </h3>
         <p className="text-xs sm:text-sm text-slate-500 mt-1">
           Tap any blood type to discover compatibility rules, recipient eligibility, and find available matching donors.
         </p>
       </div>
 
-      {/* 8 Blood Group Buttons */}
-      <div className="grid grid-cols-4 sm:grid-cols-8 gap-2 sm:gap-3 mb-6 sm:mb-8">
+      {/* Blood Group Buttons */}
+      <div className="grid grid-cols-3 sm:grid-cols-9 gap-2 sm:gap-3 mb-6 sm:mb-8">
         {BLOOD_GROUPS_DATA.map((item) => {
           const isSelected = selectedGroup.group === item.group;
           return (

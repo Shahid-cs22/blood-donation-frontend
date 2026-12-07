@@ -112,7 +112,7 @@ export default function ContactRequestModal({ donor, isOpen, onClose }) {
                 onChange={(e) => setFormData({ ...formData, bloodGroupRequired: e.target.value })}
                 className="w-full px-4 py-2.5 rounded-xl border border-slate-200 bg-white text-sm focus:border-brand-red focus:ring-1 focus:ring-brand-red outline-none font-bold text-brand-red"
               >
-                {['A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-'].map(bg => (
+                {['A+', 'A-', 'A1+', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-'].map(bg => (
                   <option key={bg} value={bg}>{bg}</option>
                 ))}
               </select>
