@@ -74,6 +74,18 @@ export const adminService = {
     const token = localStorage.getItem('token');
     const baseUrl = import.meta.env.VITE_API_URL || '/api';
     return `${baseUrl}/admin/export/${type}?token=${token || ''}`;
+  },
+
+  downloadCsv: async (type, filename) => {
+    const response = await api.get(`/admin/export/${type}`, { responseType: 'blob' });
+    const url = window.URL.createObjectURL(new Blob([response.data], { type: 'text/csv' }));
+    const link = document.createElement('a');
+    link.href = url;
+    link.setAttribute('download', filename);
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    window.URL.revokeObjectURL(url);
   }
 };
 

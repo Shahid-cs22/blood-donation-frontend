@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { X, Send, AlertTriangle, ShieldCheck } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { contactRequestService } from '../services/contactRequestService';
@@ -17,6 +17,15 @@ export default function ContactRequestModal({ donor, isOpen, onClose }) {
     message: ''
   });
   const [loading, setLoading] = useState(false);
+
+  useEffect(() => {
+    if (donor?.bloodGroup) {
+      setFormData((prev) => ({
+        ...prev,
+        bloodGroupRequired: donor.bloodGroup
+      }));
+    }
+  }, [donor]);
 
   if (!isOpen || !donor) return null;
 

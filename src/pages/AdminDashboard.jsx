@@ -14,6 +14,7 @@ import {
   Activity,
   Layers,
   BarChart3,
+  Clock,
   Upload,
   X
 } from 'lucide-react';
@@ -229,33 +230,33 @@ export default function AdminDashboard() {
 
         {/* CSV Export Dropdown / Buttons */}
         <div className="grid grid-cols-3 sm:flex items-center gap-2 w-full sm:w-auto">
-          <a
-            href={adminService.exportCsvUrl('donors')}
-            download="blood_donors.csv"
+          <button
+            type="button"
+            onClick={() => adminService.downloadCsv('donors', 'blood_donors.csv').catch(() => toast.error('Failed to export donors CSV.'))}
             className="px-2.5 sm:px-4 py-2.5 rounded-xl bg-white text-slate-900 hover:bg-slate-100 text-[11px] sm:text-xs font-bold transition-all shadow-xs flex items-center justify-center gap-1.5 text-center"
           >
             <Download className="w-3.5 h-3.5 text-brand-red shrink-0" />
             <span className="hidden sm:inline">Donors CSV</span>
             <span className="sm:hidden">Donors</span>
-          </a>
-          <a
-            href={adminService.exportCsvUrl('requests')}
-            download="blood_requests.csv"
+          </button>
+          <button
+            type="button"
+            onClick={() => adminService.downloadCsv('requests', 'blood_requests.csv').catch(() => toast.error('Failed to export requests CSV.'))}
             className="px-2.5 sm:px-4 py-2.5 rounded-xl bg-white text-slate-900 hover:bg-slate-100 text-[11px] sm:text-xs font-bold transition-all shadow-xs flex items-center justify-center gap-1.5 text-center"
           >
             <Download className="w-3.5 h-3.5 text-brand-red shrink-0" />
             <span className="hidden sm:inline">Requests CSV</span>
             <span className="sm:hidden">Requests</span>
-          </a>
-          <a
-            href={adminService.exportCsvUrl('donations')}
-            download="donations.csv"
+          </button>
+          <button
+            type="button"
+            onClick={() => adminService.downloadCsv('donations', 'donations.csv').catch(() => toast.error('Failed to export donations CSV.'))}
             className="px-2.5 sm:px-4 py-2.5 rounded-xl bg-white text-slate-900 hover:bg-slate-100 text-[11px] sm:text-xs font-bold transition-all shadow-xs flex items-center justify-center gap-1.5 text-center"
           >
             <Download className="w-3.5 h-3.5 text-brand-red shrink-0" />
             <span className="hidden sm:inline">Donations CSV</span>
             <span className="sm:hidden">Donations</span>
-          </a>
+          </button>
         </div>
       </div>
 

@@ -77,6 +77,14 @@ export default function UserDashboard() {
     loadDashboardData();
   }, [donorProfile]);
 
+  useEffect(() => {
+    setScheduleData((prev) => ({
+      ...prev,
+      bloodGroup: donorProfile?.bloodGroup || prev.bloodGroup,
+      donationLocation: prev.donationLocation || user?.location?.city || ''
+    }));
+  }, [donorProfile, user]);
+
   // Fast 1-click availability toggle
   const handleToggleAvailability = async () => {
     try {
