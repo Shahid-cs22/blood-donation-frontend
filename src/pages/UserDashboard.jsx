@@ -29,6 +29,8 @@ import { campService } from '../services/campService';
 import { contactRequestService } from '../services/contactRequestService';
 import StatCard from '../components/StatCard';
 import ShareRequestButton from '../components/ShareRequestButton';
+import ShareMenuButton from '../components/ShareMenuButton';
+import { buildCampShareText, getCampShareUrl } from '../utils/shareBloodRequest';
 
 export default function UserDashboard() {
   const { user, donorProfile, isDonor, updateDonorLocally, logout } = useAuth();
@@ -916,9 +918,22 @@ export default function UserDashboard() {
                         </p>
                       </div>
 
-                      <span className="px-3 py-1 rounded-full text-xs font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
-                        {reg.status}
-                      </span>
+                      <div className="flex items-center gap-2 shrink-0">
+                        {reg.campId && (
+                          <ShareMenuButton
+                            title={`Blood Donation Camp: ${reg.campId.campName}`}
+                            text={buildCampShareText(reg.campId)}
+                            url={getCampShareUrl(reg.campId)}
+                            detailsSuccessMessage="Camp details copied!"
+                            linkSuccessMessage="Camp link copied!"
+                            buttonTitle="Share Donation Camp"
+                            variant="compact"
+                          />
+                        )}
+                        <span className="px-3 py-1 rounded-full text-xs font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                          {reg.status}
+                        </span>
+                      </div>
                     </div>
                   ))}
                 </div>

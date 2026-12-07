@@ -5,11 +5,13 @@ import LoadingSkeleton from '../components/LoadingSkeleton';
 import { campService } from '../services/campService';
 import { useAuth } from '../context/AuthContext';
 import toast from 'react-hot-toast';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 
 export default function DonationCamps() {
   const { isLoggedIn } = useAuth();
   const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const sharedCampId = searchParams.get('campId') || '';
 
   const [camps, setCamps] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -64,6 +66,13 @@ export default function DonationCamps() {
     fetchCamps();
   };
 
+  const displayedCamps = sharedCampId
+    ? camps.filter((c) => c._id === sharedCampId)
+    : camps;
+
+  const visibleCamps =
+    sharedCampId && displayedCamps.length > 0 ? displayedCamps : camps;
+
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 space-y-8">
       
@@ -102,10 +111,26 @@ export default function DonationCamps() {
         </button>
       </div>
 
+      {/* Shared Camp Banner */}
+      {sharedCampId && (
+        <div className="bg-red-50 border border-red-200 rounded-2xl px-5 py-3 flex items-center justify-between gap-3 text-xs">
+          <span className="font-semibold text-slate-800">
+            Showing shared donation camp
+          </span>
+          <button
+            type="button"
+            onClick={() => setSearchParams({})}
+            className="px-3 py-1.5 rounded-lg bg-white border border-red-200 text-brand-red font-bold hover:bg-red-100 transition-colors"
+          >
+            Show All Camps
+          </button>
+        </div>
+      )}
+
       {/* Camps Grid */}
       {loading ? (
         <LoadingSkeleton count={6} />
-      ) : camps.length === 0 ? (
+      ) : visibleCamps.length === 0 ? (
         <div className="bg-white rounded-2xl p-12 text-center border border-slate-200 shadow-xs space-y-2">
           <Calendar className="w-12 h-12 text-slate-400 mx-auto" />
           <h3 className="text-lg font-bold text-slate-800">
@@ -117,12 +142,13 @@ export default function DonationCamps() {
         </div>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-          {camps.map((camp) => (
+          {visibleCamps.map((camp) => (
             <CampCard
               key={camp._id}
               camp={camp}
               onRegister={handleRegister}
               isRegistered={userRegistrations.includes(camp._id)}
+              isHighlighted={Boolean(sharedCampId) && camp._id === sharedCampId}
             />
           ))}
         </div>

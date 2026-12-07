@@ -1,12 +1,19 @@
 import React from 'react';
 import { Calendar, Clock, MapPin, Users, HeartHandshake, CheckCircle2 } from 'lucide-react';
-import { Link } from 'react-router-dom';
+import ShareMenuButton from './ShareMenuButton';
+import { buildCampShareText, getCampShareUrl } from '../utils/shareBloodRequest';
 
-export default function CampCard({ camp, onRegister, isRegistered }) {
+export default function CampCard({ camp, onRegister, isRegistered, isHighlighted = false }) {
   const percentFilled = Math.min(100, Math.round((camp.registeredCount / camp.registrationLimit) * 100));
 
   return (
-    <div className="bg-white rounded-2xl p-6 border border-slate-200 hover:border-red-300 shadow-xs hover:shadow-md transition-all duration-200 flex flex-col justify-between group">
+    <div
+      className={`bg-white rounded-2xl p-6 border shadow-xs hover:shadow-md transition-all duration-200 flex flex-col justify-between group ${
+        isHighlighted
+          ? 'border-brand-red ring-2 ring-brand-red/20'
+          : 'border-slate-200 hover:border-red-300'
+      }`}
+    >
       <div>
         
         {/* Date & Status Badge */}
@@ -65,22 +72,32 @@ export default function CampCard({ camp, onRegister, isRegistered }) {
 
       </div>
 
-      {/* CTA Button */}
-      {isRegistered ? (
-        <div className="w-full py-2.5 px-4 rounded-xl text-xs font-bold bg-emerald-50 text-emerald-700 border border-emerald-200 flex items-center justify-center gap-1.5">
-          <CheckCircle2 className="w-4 h-4" />
-          You Are Registered
-        </div>
-      ) : (
-        <button
-          onClick={() => onRegister(camp)}
-          disabled={camp.registeredCount >= camp.registrationLimit}
-          className="w-full py-2.5 px-4 rounded-xl text-xs font-bold bg-brand-red text-white hover:bg-red-700 transition-all shadow-xs active:scale-98 disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
-        >
-          <HeartHandshake className="w-4 h-4" />
-          Register to Donate
-        </button>
-      )}
+      {/* CTA & Share Buttons */}
+      <div className="flex items-center gap-2">
+        {isRegistered ? (
+          <div className="flex-1 py-2.5 px-4 rounded-xl text-xs font-bold bg-emerald-50 text-emerald-700 border border-emerald-200 flex items-center justify-center gap-1.5">
+            <CheckCircle2 className="w-4 h-4" />
+            You Are Registered
+          </div>
+        ) : (
+          <button
+            onClick={() => onRegister(camp)}
+            disabled={camp.registeredCount >= camp.registrationLimit}
+            className="flex-1 py-2.5 px-4 rounded-xl text-xs font-bold bg-brand-red text-white hover:bg-red-700 transition-all shadow-xs active:scale-98 disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
+          >
+            <HeartHandshake className="w-4 h-4" />
+            Register to Donate
+          </button>
+        )}
+        <ShareMenuButton
+          title={`Blood Donation Camp: ${camp.campName}`}
+          text={buildCampShareText(camp)}
+          url={getCampShareUrl(camp)}
+          detailsSuccessMessage="Camp details copied!"
+          linkSuccessMessage="Camp link copied!"
+          buttonTitle="Share Donation Camp"
+        />
+      </div>
     </div>
   );
 }
