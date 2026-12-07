@@ -11,8 +11,12 @@ export default function VerifyOtp() {
   const navigate = useNavigate();
   const { loginUser } = useAuth();
 
-  const [email, setEmail] = useState(location.state?.email || '');
+  const initialEmail =
+    location.state?.email || sessionStorage.getItem('pendingVerifyEmail') || '';
+
+  const [email, setEmail] = useState(initialEmail);
   const [devOtp, setDevOtp] = useState(location.state?.devOtp || '');
+  const [emailDelivered, setEmailDelivered] = useState(location.state?.emailDelivered);
   const [otp, setOtp] = useState(location.state?.devOtp || '');
   const [loading, setLoading] = useState(false);
   const [resending, setResending] = useState(false);
@@ -38,6 +42,7 @@ export default function VerifyOtp() {
     try {
       const res = await authService.verifyEmail(email, otp.trim());
       if (res.success) {
+        sessionStorage.removeItem('pendingVerifyEmail');
         toast.success('Email verified successfully! Welcome to Blood Hero.');
         confetti({ particleCount: 70, spread: 70 });
         loginUser(res.user, res.token, res.donorProfile);
@@ -52,11 +57,16 @@ export default function VerifyOtp() {
 
   const handleResend = async () => {
     if (timer > 0) return;
+    if (!email.trim()) {
+      toast.error('Please enter your registered email address.');
+      return;
+    }
     setResending(true);
     try {
-      const res = await authService.resendOtp(email, 'VERIFY_EMAIL');
+      const res = await authService.resendOtp(email.trim(), 'VERIFY_EMAIL');
       if (res.success) {
         toast.success(res.message);
+        setEmailDelivered(res.emailDelivered);
         if (res.devOtp) {
           setDevOtp(res.devOtp);
           setOtp(res.devOtp);
@@ -91,13 +101,22 @@ export default function VerifyOtp() {
           </p>
         </div>
 
+        {/* Email delivery notice when live SMTP succeeded */}
+        {emailDelivered === true && !devOtp && (
+          <div className="bg-emerald-50 border border-emerald-200 text-emerald-900 rounded-xl p-3 text-xs text-left">
+            <p className="font-semibold">
+              Verification email dispatched! Check your Inbox as well as Spam or Promotions folder, or click Resend Code below if needed.
+            </p>
+          </div>
+        )}
+
         {/* Development / Unconfigured SMTP Assistant Card */}
         {devOtp && (
           <div className="bg-amber-50 border border-amber-200 text-amber-900 rounded-xl p-3.5 text-xs text-left shadow-xs">
             <div className="flex items-center justify-between">
               <span className="font-bold flex items-center gap-1.5 text-amber-800">
                 <Sparkles className="w-3.5 h-3.5 text-amber-600" />
-                <span>Testing Mode (SMTP Unconfigured)</span>
+                <span>Instant OTP Assistant</span>
               </span>
               <button
                 type="button"
@@ -108,13 +127,13 @@ export default function VerifyOtp() {
               </button>
             </div>
             <p className="mt-1.5 text-[11px] text-amber-700 leading-relaxed">
-              Your server terminal logged OTP <strong className="font-mono text-amber-900">{devOtp}</strong>. To receive live emails in your real Gmail inbox, configure your Gmail App Password in <code className="bg-amber-100 px-1 py-0.5 rounded font-mono text-[10px]">backend/.env</code>.
+              Live SMTP email could not be delivered from the server right now, so your OTP <strong className="font-mono text-amber-900">{devOtp}</strong> is provided directly here for verification.
             </p>
           </div>
         )}
 
         <form onSubmit={handleVerify} className="space-y-5">
-          {!location.state?.email && (
+          {!initialEmail && (
             <div className="text-left">
               <label className="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1.5">
                 Email Address

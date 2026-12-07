@@ -35,8 +35,16 @@ export default function Login() {
     } catch (err) {
       const data = err.response?.data;
       if (data && data.isEmailVerified === false) {
-        toast.error('Please verify your email to log in. OTP sent.');
-        navigate('/verify-otp', { state: { email: data.email || email } });
+        const targetEmail = data.email || email;
+        sessionStorage.setItem('pendingVerifyEmail', targetEmail);
+        toast.error(data.message || 'Please verify your email to log in. OTP sent.');
+        navigate('/verify-otp', {
+          state: {
+            email: targetEmail,
+            devOtp: data.devOtp,
+            emailDelivered: data.emailDelivered
+          }
+        });
       } else {
         toast.error(data?.message || 'Login failed. Please check credentials.');
       }

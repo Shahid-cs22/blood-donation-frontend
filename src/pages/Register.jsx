@@ -61,8 +61,16 @@ export default function Register() {
 
       const res = await authService.register(payload);
       if (res.success) {
+        const targetEmail = res.email || formData.email;
+        sessionStorage.setItem('pendingVerifyEmail', targetEmail);
         toast.success(res.message);
-        navigate('/verify-otp', { state: { email: formData.email, devOtp: res.devOtp } });
+        navigate('/verify-otp', {
+          state: {
+            email: targetEmail,
+            devOtp: res.devOtp,
+            emailDelivered: res.emailDelivered
+          }
+        });
       }
     } catch (err) {
       toast.error(err.response?.data?.message || 'Registration failed. Please try again.');
