@@ -11,6 +11,11 @@ export const contactRequestService = {
     return response.data;
   },
 
+  getAdminContactRequests: async () => {
+    const response = await api.get('/contact-requests/admin');
+    return response.data;
+  },
+
   respondToContactRequest: async (id, status, donorNotes = '') => {
     const response = await api.patch(`/contact-requests/${id}/respond`, { status, donorNotes });
     return response.data;

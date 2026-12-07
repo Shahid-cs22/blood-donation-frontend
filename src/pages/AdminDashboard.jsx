@@ -15,11 +15,12 @@ import {
   Layers,
   BarChart3,
   Clock,
+  Phone,
   Upload,
   X
 } from 'lucide-react';
 import toast from 'react-hot-toast';
-import { adminService } from '../services/adminService';
+import { adminService, contactRequestService } from '../services/adminService';
 import { campService } from '../services/campService';
 import { bloodRequestService } from '../services/bloodRequestService';
 import StatCard from '../components/StatCard';
@@ -37,6 +38,7 @@ export default function AdminDashboard() {
   const [donorList, setDonorList] = useState([]);
   const [requestList, setRequestList] = useState([]);
   const [campList, setCampList] = useState([]);
+  const [contactInquiryList, setContactInquiryList] = useState([]);
 
   // Camp Creation Modal state
   const [showCampModal, setShowCampModal] = useState(false);
@@ -91,6 +93,9 @@ export default function AdminDashboard() {
       } else if (tab === 'camps') {
         const res = await campService.getCamps({ limit: 50 });
         if (res.success) setCampList(res.camps || []);
+      } else if (tab === 'contact-requests') {
+        const res = await contactRequestService.getAdminContactRequests();
+        if (res.success) setContactInquiryList(res.requests || []);
       }
     } catch (err) {
       console.error(err);
@@ -188,6 +193,19 @@ export default function AdminDashboard() {
     }
   };
 
+  // Respond to directory donor contact request (Admin)
+  const handleContactInquiryResponse = async (id, status) => {
+    try {
+      const res = await contactRequestService.respondToContactRequest(id, status);
+      if (res.success) {
+        toast.success(`Contact inquiry marked as ${status}.`);
+        loadTabContent();
+      }
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Failed to update contact inquiry.');
+    }
+  };
+
   // Create Camp
   const handleCreateCamp = async (e) => {
     e.preventDefault();
@@ -226,6 +244,7 @@ export default function AdminDashboard() {
     { id: 'users', label: 'User Management', icon: Users },
     { id: 'donors', label: 'Donor Records', icon: Heart },
     { id: 'requests', label: 'Blood Requests', icon: AlertCircle },
+    { id: 'contact-requests', label: 'Contact Inquiries', icon: Phone },
     { id: 'camps', label: 'Donation Camps', icon: Calendar }
   ];
 
@@ -549,7 +568,101 @@ export default function AdminDashboard() {
         </div>
       )}
 
-      {/* 5. DONATION CAMPS */}
+      {/* 5. CONTACT INQUIRIES */}
+      {tab === 'contact-requests' && (
+        <div className="bg-white rounded-2xl p-6 border border-slate-200 shadow-xs space-y-4 animate-in fade-in">
+          <div className="flex items-center justify-between pb-3 border-b border-slate-100">
+            <div>
+              <h3 className="text-lg font-bold text-slate-900">
+                Donor Contact Inquiries ({contactInquiryList.length})
+              </h3>
+              <p className="text-xs text-slate-500">
+                Approve or decline contact inquiries for directory donors without a linked user account.
+              </p>
+            </div>
+          </div>
+
+          {contactInquiryList.length === 0 ? (
+            <div className="p-8 text-center text-xs text-slate-400">
+              No donor contact inquiries yet.
+            </div>
+          ) : (
+            <div className="overflow-x-auto -mx-6 px-6 sm:mx-0 sm:px-0">
+              <table className="w-full text-xs text-left min-w-[720px]">
+                <thead className="bg-slate-50 text-slate-500 uppercase font-bold text-[10px] border-b border-slate-100">
+                  <tr>
+                    <th className="p-3">Requester</th>
+                    <th className="p-3">Target Donor</th>
+                    <th className="p-3">Patient & Hospital</th>
+                    <th className="p-3">Message</th>
+                    <th className="p-3">Status</th>
+                    <th className="p-3 text-right">Coordination</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {contactInquiryList.map((cr) => {
+                    const isDirectoryDonor = cr.donorId && !cr.donorId.userId;
+                    return (
+                      <tr key={cr._id} className="hover:bg-slate-50">
+                        <td className="p-3">
+                          <div className="font-bold text-slate-900">{cr.requesterName}</div>
+                          <div className="text-[11px] font-mono text-slate-500">{cr.requesterPhone}</div>
+                        </td>
+                        <td className="p-3">
+                          <div className="font-bold text-slate-900">
+                            {cr.donorId?.name || 'Donor'} ({cr.donorId?.bloodGroup || cr.bloodGroupRequired})
+                          </div>
+                          <div className="text-[11px] font-mono text-slate-500">{cr.donorId?.mobileNumber || ''}</div>
+                        </td>
+                        <td className="p-3">
+                          <div className="font-semibold text-slate-800">{cr.patientName}</div>
+                          <div className="text-[11px] text-slate-500">{cr.hospitalName} • {cr.urgency}</div>
+                        </td>
+                        <td className="p-3 max-w-xs text-slate-600 italic">"{cr.message}"</td>
+                        <td className="p-3">
+                          <span className={`px-2 py-0.5 rounded-full font-bold text-[10px] ${
+                            cr.status === 'Accepted'
+                              ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                              : cr.status === 'Pending'
+                              ? 'bg-amber-50 text-amber-700 border border-amber-200'
+                              : 'bg-slate-100 text-slate-600 border border-slate-200'
+                          }`}>
+                            {cr.status}
+                          </span>
+                        </td>
+                        <td className="p-3 text-right space-x-1.5">
+                          {isDirectoryDonor && cr.status === 'Pending' ? (
+                            <>
+                              <button
+                                onClick={() => handleContactInquiryResponse(cr._id, 'Accepted')}
+                                className="px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-800 border border-emerald-200 font-bold text-[11px] hover:bg-emerald-100"
+                              >
+                                Approve & Share
+                              </button>
+                              <button
+                                onClick={() => handleContactInquiryResponse(cr._id, 'Declined')}
+                                className="px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700 border border-slate-200 font-bold text-[11px] hover:bg-slate-200"
+                              >
+                                Decline
+                              </button>
+                            </>
+                          ) : (
+                            <span className="text-[11px] text-slate-400">
+                              {isDirectoryDonor ? 'Handled' : 'User-managed'}
+                            </span>
+                          )}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* 6. DONATION CAMPS */}
       {tab === 'camps' && (
         <div className="bg-white rounded-2xl p-6 border border-slate-200 shadow-xs space-y-4 animate-in fade-in">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-3 border-b border-slate-100">

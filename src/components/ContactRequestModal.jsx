@@ -19,13 +19,16 @@ export default function ContactRequestModal({ donor, isOpen, onClose }) {
   const [loading, setLoading] = useState(false);
 
   useEffect(() => {
-    if (donor?.bloodGroup) {
-      setFormData((prev) => ({
-        ...prev,
-        bloodGroupRequired: donor.bloodGroup
-      }));
+    if (isOpen && donor) {
+      setFormData({
+        patientName: '',
+        bloodGroupRequired: donor.bloodGroup || 'O+',
+        hospitalName: '',
+        urgency: 'Urgent',
+        message: ''
+      });
     }
-  }, [donor]);
+  }, [donor, isOpen]);
 
   if (!isOpen || !donor) return null;
 
