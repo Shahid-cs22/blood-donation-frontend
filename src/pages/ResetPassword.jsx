@@ -11,6 +11,7 @@ export default function ResetPassword() {
 
   const [email, setEmail] = useState(location.state?.email || '');
   const [devOtp] = useState(location.state?.devOtp || '');
+  const [emailDelivered] = useState(location.state?.emailDelivered);
   const [otp, setOtp] = useState(location.state?.devOtp || '');
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
@@ -60,13 +61,24 @@ export default function ResetPassword() {
           </p>
         </div>
 
-        {/* Development / Unconfigured SMTP Assistant Card */}
+        {emailDelivered === false && !devOtp && (
+          <div className="bg-rose-50 border border-rose-200 text-rose-900 rounded-xl p-3 text-xs text-left">
+            <p className="font-semibold">
+              The email service could not accept the reset code. Please request a new code after the service is configured.
+            </p>
+            <Link to="/forgot-password" className="inline-block mt-2 font-bold underline">
+              Request another code
+            </Link>
+          </div>
+        )}
+
+        {/* Local development fallback assistant */}
         {devOtp && (
           <div className="bg-amber-50 border border-amber-200 text-amber-900 rounded-xl p-3.5 text-xs text-left shadow-xs">
             <div className="flex items-center justify-between">
               <span className="font-bold flex items-center gap-1.5 text-amber-800">
                 <Sparkles className="w-3.5 h-3.5 text-amber-600" />
-                <span>Testing Mode (SMTP Unconfigured)</span>
+                <span>Local Testing Mode</span>
               </span>
               <button
                 type="button"
@@ -77,7 +89,7 @@ export default function ResetPassword() {
               </button>
             </div>
             <p className="mt-1.5 text-[11px] text-amber-700 leading-relaxed">
-              Your server terminal logged OTP <strong className="font-mono text-amber-900">{devOtp}</strong>. To receive live emails in your real Gmail inbox, configure your Gmail App Password in <code className="bg-amber-100 px-1 py-0.5 rounded font-mono text-[10px]">backend/.env</code>.
+              Your server terminal logged OTP <strong className="font-mono text-amber-900">{devOtp}</strong>. To send live emails, configure a Resend API key and verified sender in <code className="bg-amber-100 px-1 py-0.5 rounded font-mono text-[10px]">backend/.env</code>.
             </p>
           </div>
         )}

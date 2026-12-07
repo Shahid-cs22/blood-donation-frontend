@@ -67,9 +67,11 @@ export default function VerifyOtp() {
       if (res.success) {
         toast.success(res.message);
         setEmailDelivered(res.emailDelivered);
+        setDevOtp(res.devOtp || '');
         if (res.devOtp) {
-          setDevOtp(res.devOtp);
           setOtp(res.devOtp);
+        } else {
+          setOtp('');
         }
         setTimer(60);
       }
@@ -94,23 +96,33 @@ export default function VerifyOtp() {
             Verify Your Email
           </h2>
           <p className="text-sm text-slate-500 mt-1">
-            We sent a 6-digit verification code to
+            {emailDelivered === false && !devOtp
+              ? 'We could not send a verification code to'
+              : 'We sent a 6-digit verification code to'}
           </p>
           <p className="text-sm font-semibold text-brand-red mt-0.5">
             {email || 'your registered email'}
           </p>
         </div>
 
-        {/* Email delivery notice when live SMTP succeeded */}
+        {/* Email delivery notice when the provider accepted the message */}
         {emailDelivered === true && !devOtp && (
           <div className="bg-emerald-50 border border-emerald-200 text-emerald-900 rounded-xl p-3 text-xs text-left">
             <p className="font-semibold">
-              Verification email dispatched! Check your Inbox as well as Spam or Promotions folder, or click Resend Code below if needed.
+              The email provider accepted your verification email. Check your Inbox and Spam or Promotions folder, or click Resend Code below if needed.
             </p>
           </div>
         )}
 
-        {/* Development / Unconfigured SMTP Assistant Card */}
+        {emailDelivered === false && !devOtp && (
+          <div className="bg-rose-50 border border-rose-200 text-rose-900 rounded-xl p-3 text-xs text-left">
+            <p className="font-semibold">
+              The email service could not accept the code. Please try Resend Code after the service is configured.
+            </p>
+          </div>
+        )}
+
+        {/* Local development fallback assistant */}
         {devOtp && (
           <div className="bg-amber-50 border border-amber-200 text-amber-900 rounded-xl p-3.5 text-xs text-left shadow-xs">
             <div className="flex items-center justify-between">
@@ -127,7 +139,7 @@ export default function VerifyOtp() {
               </button>
             </div>
             <p className="mt-1.5 text-[11px] text-amber-700 leading-relaxed">
-              Live SMTP email could not be delivered from the server right now, so your OTP <strong className="font-mono text-amber-900">{devOtp}</strong> is provided directly here for verification.
+              Email could not be delivered from the server right now, so your OTP <strong className="font-mono text-amber-900">{devOtp}</strong> is provided directly here for local development.
             </p>
           </div>
         )}
