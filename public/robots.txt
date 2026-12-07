@@ -1,0 +1,9 @@
+User-agent: *
+Allow: /
+Allow: /donors
+Allow: /requests
+Allow: /camps
+Disallow: /admin
+Disallow: /dashboard
+Disallow: /verify-otp
+Disallow: /reset-password

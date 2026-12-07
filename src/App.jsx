@@ -8,6 +8,7 @@ import { NotificationProvider } from './context/NotificationContext';
 import Navbar from './components/Navbar';
 import Footer from './components/Footer';
 import MobileBottomNav from './components/MobileBottomNav';
+import RouteMeta from './components/RouteMeta';
 import { ProtectedRoute, AdminRoute } from './components/ProtectedRoute';
 
 // Pages
@@ -30,6 +31,7 @@ export default function App() {
     <ThemeProvider>
       <AuthProvider>
         <NotificationProvider>
+          <RouteMeta />
           <div className="flex flex-col min-h-screen">
             {/* Global Toasts */}
             <Toaster

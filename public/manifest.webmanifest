@@ -1,0 +1,19 @@
+{
+  "name": "Blood Hero - Voluntary Blood Donor Network",
+  "short_name": "Blood Hero",
+  "description": "Connect with verified voluntary blood donors, post urgent blood requests, and join donation camps across Nagercoil & Kanyakumari.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "theme_color": "#BB2B29",
+  "background_color": "#F8FAFC",
+  "icons": [
+    {
+      "src": "/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}
