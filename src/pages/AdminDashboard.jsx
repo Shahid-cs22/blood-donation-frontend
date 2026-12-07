@@ -16,6 +16,7 @@ import {
   BarChart3,
   Clock,
   Phone,
+  Pencil,
   Upload,
   X
 } from 'lucide-react';
@@ -24,6 +25,7 @@ import { adminService, contactRequestService } from '../services/adminService';
 import { campService } from '../services/campService';
 import { bloodRequestService } from '../services/bloodRequestService';
 import StatCard from '../components/StatCard';
+import EditDonorModal from '../components/EditDonorModal';
 
 export default function AdminDashboard() {
   const [stats, setStats] = useState(null);
@@ -45,6 +47,7 @@ export default function AdminDashboard() {
 
   // Donor JSON Import Modal state
   const [showImportModal, setShowImportModal] = useState(false);
+  const [editingDonor, setEditingDonor] = useState(null);
   const [importJsonText, setImportJsonText] = useState('');
   const [importing, setImporting] = useState(false);
   const [importResult, setImportResult] = useState(null);
@@ -85,7 +88,7 @@ export default function AdminDashboard() {
         const res = await adminService.getUsers();
         if (res.success) setUserList(res.users || []);
       } else if (tab === 'donors') {
-        const res = await adminService.getDonors();
+        const res = await adminService.getDonors({ limit: 100 });
         if (res.success) setDonorList(res.donors || []);
       } else if (tab === 'requests') {
         const res = await bloodRequestService.getAllRequests({ limit: 50 });
@@ -190,6 +193,21 @@ export default function AdminDashboard() {
       toast.error(err.response?.data?.message || 'Failed to import donors.');
     } finally {
       setImporting(false);
+    }
+  };
+
+  // Update donor record (Admin)
+  const handleAdminUpdateDonor = async (payload) => {
+    if (!editingDonor) return;
+    try {
+      const res = await adminService.updateDonor(editingDonor._id, payload);
+      if (res.success) {
+        toast.success(res.message || 'Donor record updated!');
+        setEditingDonor(null);
+        await Promise.all([loadAdminStats(), loadTabContent()]);
+      }
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Failed to update donor record.');
     }
   };
 
@@ -470,6 +488,7 @@ export default function AdminDashboard() {
                   <th className="p-3">City / District</th>
                   <th className="p-3">Donations</th>
                   <th className="p-3">Available</th>
+                  <th className="p-3 text-right">Actions</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
@@ -490,6 +509,16 @@ export default function AdminDashboard() {
                       }`}>
                         {d.isAvailable ? 'Yes' : 'No'}
                       </span>
+                    </td>
+                    <td className="p-3 text-right">
+                      <button
+                        type="button"
+                        onClick={() => setEditingDonor(d)}
+                        className="px-3 py-1 rounded-lg bg-slate-100 text-slate-700 hover:bg-red-50 hover:text-brand-red border border-slate-200 text-[11px] font-bold inline-flex items-center gap-1 transition-colors"
+                      >
+                        <Pencil className="w-3 h-3" />
+                        <span>Edit</span>
+                      </button>
                     </td>
                   </tr>
                 ))}
@@ -705,6 +734,15 @@ export default function AdminDashboard() {
           </div>
         </div>
       )}
+
+      {/* MODAL: EDIT DONOR RECORD */}
+      <EditDonorModal
+        donor={editingDonor}
+        isOpen={Boolean(editingDonor)}
+        onClose={() => setEditingDonor(null)}
+        onSave={handleAdminUpdateDonor}
+        isAdminMode={true}
+      />
 
       {/* MODAL: IMPORT DONORS JSON */}
       {showImportModal && (

@@ -18,7 +18,8 @@ import {
   LogOut,
   ChevronRight,
   XCircle,
-  Check
+  Check,
+  Pencil
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { useAuth } from '../context/AuthContext';
@@ -30,6 +31,7 @@ import { contactRequestService } from '../services/contactRequestService';
 import StatCard from '../components/StatCard';
 import ShareRequestButton from '../components/ShareRequestButton';
 import ShareMenuButton from '../components/ShareMenuButton';
+import EditDonorModal from '../components/EditDonorModal';
 import { buildCampShareText, getCampShareUrl } from '../utils/shareBloodRequest';
 
 export default function UserDashboard() {
@@ -39,6 +41,7 @@ export default function UserDashboard() {
   const activeTab = searchParams.get('tab') || 'overview';
 
   const [loading, setLoading] = useState(true);
+  const [isEditingDonor, setIsEditingDonor] = useState(false);
   const [donations, setDonations] = useState([]);
   const [myRequests, setMyRequests] = useState([]);
   const [myCamps, setMyCamps] = useState([]);
@@ -100,6 +103,20 @@ export default function UserDashboard() {
       }
     } catch (err) {
       toast.error('Failed to update availability.');
+    }
+  };
+
+  // Update my donor profile
+  const handleUpdateMyDonorProfile = async (payload) => {
+    try {
+      const res = await donorService.updateMyDonorProfile(payload);
+      if (res.success) {
+        toast.success(res.message || 'Donor profile updated!');
+        updateDonorLocally(res.donor);
+        setIsEditingDonor(false);
+      }
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Failed to update donor profile.');
     }
   };
 
@@ -470,16 +487,26 @@ export default function UserDashboard() {
                 </div>
 
                 {isDonor && (
-                  <button
-                    onClick={handleToggleAvailability}
-                    className={`px-4 py-2 rounded-xl text-xs font-bold transition-all shadow-xs ${
-                      donorProfile?.isAvailable
-                        ? 'bg-emerald-600 text-white'
-                        : 'bg-slate-200 text-slate-700'
-                    }`}
-                  >
-                    {donorProfile?.isAvailable ? '🟢 Available' : 'Paused'}
-                  </button>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setIsEditingDonor(true)}
+                      className="px-4 py-2 rounded-xl border border-slate-200 bg-white text-slate-700 hover:border-red-200 hover:text-brand-red text-xs font-bold transition-all shadow-xs flex items-center gap-1.5"
+                    >
+                      <Pencil className="w-3.5 h-3.5" />
+                      <span>Edit Profile</span>
+                    </button>
+                    <button
+                      onClick={handleToggleAvailability}
+                      className={`px-4 py-2 rounded-xl text-xs font-bold transition-all shadow-xs ${
+                        donorProfile?.isAvailable
+                          ? 'bg-emerald-600 text-white'
+                          : 'bg-slate-200 text-slate-700'
+                      }`}
+                    >
+                      {donorProfile?.isAvailable ? '🟢 Available' : 'Paused'}
+                    </button>
+                  </div>
                 )}
               </div>
 
@@ -523,6 +550,30 @@ export default function UserDashboard() {
                     </div>
                   </div>
 
+                  {/* Personal & Contact Details */}
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
+                    <div className="p-4 rounded-xl bg-slate-50 border border-slate-200">
+                      <span className="text-[10px] font-bold text-slate-400 uppercase">Phone Number</span>
+                      <p className="text-xs font-mono font-bold text-slate-900 mt-1">{donorProfile.mobileNumber}</p>
+                    </div>
+                    <div className="p-4 rounded-xl bg-slate-50 border border-slate-200">
+                      <span className="text-[10px] font-bold text-slate-400 uppercase">Date of Birth</span>
+                      <p className="text-xs font-bold text-slate-900 mt-1">
+                        {donorProfile.dateOfBirth
+                          ? `${new Date(donorProfile.dateOfBirth).toLocaleDateString()} (${donorProfile.age} yrs)`
+                          : `${donorProfile.age} yrs`}
+                      </p>
+                    </div>
+                    <div className="p-4 rounded-xl bg-slate-50 border border-slate-200">
+                      <span className="text-[10px] font-bold text-slate-400 uppercase">Gender</span>
+                      <p className="text-xs font-bold text-slate-900 mt-1">{donorProfile.gender}</p>
+                    </div>
+                    <div className="p-4 rounded-xl bg-slate-50 border border-slate-200">
+                      <span className="text-[10px] font-bold text-slate-400 uppercase">District</span>
+                      <p className="text-xs font-bold text-slate-900 mt-1 truncate">{donorProfile.district}</p>
+                    </div>
+                  </div>
+
                   {/* Bio */}
                   {donorProfile.bio && (
                     <div className="p-4 rounded-xl bg-slate-50 border border-slate-200">
@@ -531,10 +582,13 @@ export default function UserDashboard() {
                     </div>
                   )}
 
-                  {/* Edit Notice */}
-                  <p className="text-xs text-slate-400">
-                    Need to update your blood group or address? Contact administrators to verify blood grouping certifications.
-                  </p>
+                  {/* Edit Profile Modal */}
+                  <EditDonorModal
+                    donor={donorProfile}
+                    isOpen={isEditingDonor}
+                    onClose={() => setIsEditingDonor(false)}
+                    onSave={handleUpdateMyDonorProfile}
+                  />
                 </div>
               )}
             </div>

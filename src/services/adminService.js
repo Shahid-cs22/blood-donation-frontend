@@ -70,6 +70,11 @@ export const adminService = {
     return response.data;
   },
 
+  updateDonor: async (id, donorData) => {
+    const response = await api.put(`/admin/donors/${id}`, donorData);
+    return response.data;
+  },
+
   importDonors: async (payload) => {
     const response = await api.post('/admin/donors/import', payload);
     return response.data;
