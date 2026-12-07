@@ -192,11 +192,29 @@ export default function AdminDashboard() {
   const handleCreateCamp = async (e) => {
     e.preventDefault();
     try {
-      const res = await campService.createCamp(campForm);
+      const res = await campService.createCamp({
+        ...campForm,
+        district: campForm.district.trim() || campForm.city.trim(),
+        registrationLimit: parseInt(campForm.registrationLimit, 10) || 100
+      });
       if (res.success) {
         toast.success('Donation camp created successfully!');
         setShowCampModal(false);
-        loadTabContent();
+        setCampForm({
+          campName: '',
+          description: '',
+          date: '',
+          startTime: '09:00 AM',
+          endTime: '04:00 PM',
+          venue: '',
+          address: '',
+          city: '',
+          district: '',
+          organizer: '',
+          contactPhone: '',
+          registrationLimit: 100
+        });
+        await Promise.all([loadAdminStats(), loadTabContent()]);
       }
     } catch (err) {
       toast.error(err.response?.data?.message || 'Failed to create camp.');
@@ -689,7 +707,7 @@ export default function AdminDashboard() {
                 />
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <div>
                   <label className="block text-xs font-bold uppercase mb-1 text-slate-700">Date *</label>
                   <input
@@ -705,9 +723,55 @@ export default function AdminDashboard() {
                   <input
                     type="text"
                     required
-                    placeholder="e.g. Chennai"
+                    placeholder="e.g. Nagercoil"
                     value={campForm.city}
                     onChange={(e) => setCampForm({ ...campForm, city: e.target.value })}
+                    className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white text-slate-900 text-xs outline-none focus:border-brand-red focus:ring-1 focus:ring-brand-red"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-bold uppercase mb-1 text-slate-700">District *</label>
+                  <input
+                    type="text"
+                    required
+                    placeholder="e.g. Kanyakumari"
+                    value={campForm.district}
+                    onChange={(e) => setCampForm({ ...campForm, district: e.target.value })}
+                    className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white text-slate-900 text-xs outline-none focus:border-brand-red focus:ring-1 focus:ring-brand-red"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-3 gap-3">
+                <div>
+                  <label className="block text-xs font-bold uppercase mb-1 text-slate-700">Start Time *</label>
+                  <input
+                    type="text"
+                    required
+                    placeholder="09:00 AM"
+                    value={campForm.startTime}
+                    onChange={(e) => setCampForm({ ...campForm, startTime: e.target.value })}
+                    className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white text-slate-900 text-xs outline-none focus:border-brand-red focus:ring-1 focus:ring-brand-red"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-bold uppercase mb-1 text-slate-700">End Time *</label>
+                  <input
+                    type="text"
+                    required
+                    placeholder="04:00 PM"
+                    value={campForm.endTime}
+                    onChange={(e) => setCampForm({ ...campForm, endTime: e.target.value })}
+                    className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white text-slate-900 text-xs outline-none focus:border-brand-red focus:ring-1 focus:ring-brand-red"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-bold uppercase mb-1 text-slate-700">Capacity</label>
+                  <input
+                    type="number"
+                    min={1}
+                    value={campForm.registrationLimit}
+                    onChange={(e) => setCampForm({ ...campForm, registrationLimit: e.target.value })}
                     className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white text-slate-900 text-xs outline-none focus:border-brand-red focus:ring-1 focus:ring-brand-red"
                   />
                 </div>
