@@ -430,20 +430,36 @@ export default function AdminDashboard() {
                   Verify live transactional mail configuration for donor registration and password resets.
                 </p>
               </div>
-              {healthInfo && (
-                <span
-                  className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-bold border ${
-                    healthInfo.emailConfigured
-                      ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
-                      : 'bg-rose-50 text-rose-800 border-rose-200'
-                  }`}
-                >
-                  {healthInfo.emailConfigured
-                    ? `Active: ${(healthInfo.emailTransports || []).join(', ') || 'configured'}`
-                    : 'Not Configured on Server'}
-                </span>
-              )}
+              {healthInfo && (() => {
+                const transports = healthInfo.emailTransports || [];
+                const isSmtpOnly = healthInfo.emailConfigured && transports.length > 0 && transports.every((t) => t === 'smtp');
+                return (
+                  <span
+                    className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-bold border ${
+                      !healthInfo.emailConfigured
+                        ? 'bg-rose-50 text-rose-800 border-rose-200'
+                        : isSmtpOnly
+                        ? 'bg-amber-50 text-amber-800 border-amber-200'
+                        : 'bg-emerald-50 text-emerald-800 border-emerald-200'
+                    }`}
+                  >
+                    {!healthInfo.emailConfigured
+                      ? 'Not Configured on Server'
+                      : isSmtpOnly
+                      ? 'SMTP Only (Blocked on Render Free)'
+                      : `Active: ${transports.join(', ') || 'configured'}`}
+                  </span>
+                );
+              })()}
             </div>
+
+            {healthInfo?.emailConfigured && (healthInfo.emailTransports || []).every((t) => t === 'smtp') && (
+              <div className="bg-amber-50 border border-amber-200 text-amber-900 rounded-xl p-3 text-xs">
+                <p className="font-semibold">
+                  Render Free blocks outbound SMTP ports (25, 465, 587). Add <code>EMAIL_WEBHOOK_URL</code> (Google Apps Script) or <code>BREVO_API_KEY</code> + <code>EMAIL_FROM</code> in Render Environment so live OTP emails deliver to every donor.
+                </p>
+              </div>
+            )}
 
             <form onSubmit={handleSendDiagnosticEmail} className="flex flex-col sm:flex-row gap-3">
               <input
