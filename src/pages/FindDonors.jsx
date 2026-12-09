@@ -25,14 +25,15 @@ export default function FindDonors() {
   const [selectedDonorForContact, setSelectedDonorForContact] = useState(null);
   const [isModalOpen, setIsModalOpen] = useState(false);
 
-  const fetchDonors = async () => {
+  const fetchDonors = async (searchOverride) => {
     setLoading(true);
+    const activeSearch = searchOverride !== undefined ? searchOverride : searchLocation;
     try {
       const params = {
         page,
         limit: 12,
         bloodGroup: selectedGroup !== 'All' ? selectedGroup : undefined,
-        search: searchLocation || undefined,
+        search: activeSearch || undefined,
         isAvailable: onlyAvailable ? 'true' : undefined
       };
       const res = await donorService.getDonors(params);
@@ -63,6 +64,7 @@ export default function FindDonors() {
     setSearchLocation('');
     setOnlyAvailable(true);
     setPage(1);
+    fetchDonors('');
   };
 
   const handleOpenContactModal = (donor) => {

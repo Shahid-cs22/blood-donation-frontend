@@ -18,6 +18,8 @@ import {
   Phone,
   Pencil,
   Upload,
+  Mail,
+  Send,
   X
 } from 'lucide-react';
 import toast from 'react-hot-toast';
@@ -66,13 +68,25 @@ export default function AdminDashboard() {
     registrationLimit: 100
   });
 
+  // Email Diagnostics state
+  const [healthInfo, setHealthInfo] = useState(null);
+  const [testEmailTarget, setTestEmailTarget] = useState('');
+  const [testingEmail, setTestingEmail] = useState(false);
+  const [emailDiagnosticResult, setEmailDiagnosticResult] = useState(null);
+
   const loadAdminStats = async () => {
     setLoading(true);
     try {
-      const res = await adminService.getDashboardStats();
+      const [res, healthRes] = await Promise.all([
+        adminService.getDashboardStats(),
+        adminService.getHealth().catch(() => null)
+      ]);
       if (res.success) {
         setStats(res.stats);
         setBloodGroups(res.bloodGroupDistribution || []);
+      }
+      if (healthRes) {
+        setHealthInfo(healthRes);
       }
     } catch (err) {
       console.error(err);
@@ -91,7 +105,7 @@ export default function AdminDashboard() {
         const res = await adminService.getDonors({ limit: 100 });
         if (res.success) setDonorList(res.donors || []);
       } else if (tab === 'requests') {
-        const res = await bloodRequestService.getAllRequests({ limit: 50 });
+        const res = await bloodRequestService.getAllRequests({ status: 'All', limit: 100 });
         if (res.success) setRequestList(res.requests || []);
       } else if (tab === 'camps') {
         const res = await campService.getCamps({ limit: 50 });
@@ -221,6 +235,29 @@ export default function AdminDashboard() {
       }
     } catch (err) {
       toast.error(err.response?.data?.message || 'Failed to update contact inquiry.');
+    }
+  };
+
+  // Send diagnostic email from Admin Overview
+  const handleSendDiagnosticEmail = async (e) => {
+    e.preventDefault();
+    if (!testEmailTarget.trim()) {
+      toast.error('Please enter a recipient email address.');
+      return;
+    }
+    setTestingEmail(true);
+    setEmailDiagnosticResult(null);
+    try {
+      const res = await adminService.testEmail(testEmailTarget.trim());
+      setEmailDiagnosticResult({ success: true, message: res.message, messageId: res.messageId });
+      toast.success(res.message || 'Diagnostic email accepted.');
+    } catch (err) {
+      const errData = err.response?.data;
+      const msg = errData?.error || errData?.message || 'Failed to deliver diagnostic email.';
+      setEmailDiagnosticResult({ success: false, message: msg });
+      toast.error(msg);
+    } finally {
+      setTestingEmail(false);
     }
   };
 
@@ -379,6 +416,64 @@ export default function AdminDashboard() {
                 );
               })}
             </div>
+          </div>
+
+          {/* Email Delivery Diagnostics */}
+          <div className="bg-white rounded-2xl p-6 sm:p-8 border border-slate-200 shadow-xs space-y-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-slate-100">
+              <div>
+                <h3 className="text-base font-bold text-slate-900 flex items-center gap-2">
+                  <Mail className="w-4 h-4 text-brand-red" />
+                  <span>Email & OTP Delivery Diagnostics</span>
+                </h3>
+                <p className="text-xs text-slate-500 mt-0.5">
+                  Verify live transactional mail configuration for donor registration and password resets.
+                </p>
+              </div>
+              {healthInfo && (
+                <span
+                  className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-bold border ${
+                    healthInfo.emailConfigured
+                      ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
+                      : 'bg-rose-50 text-rose-800 border-rose-200'
+                  }`}
+                >
+                  {healthInfo.emailConfigured
+                    ? `Active: ${(healthInfo.emailTransports || []).join(', ') || 'configured'}`
+                    : 'Not Configured on Server'}
+                </span>
+              )}
+            </div>
+
+            <form onSubmit={handleSendDiagnosticEmail} className="flex flex-col sm:flex-row gap-3">
+              <input
+                type="email"
+                placeholder="Enter a donor Gmail address to test delivery..."
+                value={testEmailTarget}
+                onChange={(e) => setTestEmailTarget(e.target.value)}
+                className="flex-1 px-4 py-2.5 rounded-xl border border-slate-200 bg-white text-slate-900 text-xs focus:border-brand-red focus:ring-1 focus:ring-brand-red outline-none"
+              />
+              <button
+                type="submit"
+                disabled={testingEmail}
+                className="px-5 py-2.5 rounded-xl bg-brand-red text-white text-xs font-bold hover:bg-red-700 disabled:opacity-50 flex items-center justify-center gap-2 shrink-0"
+              >
+                <Send className="w-3.5 h-3.5" />
+                <span>{testingEmail ? 'Sending Test...' : 'Send Test Email'}</span>
+              </button>
+            </form>
+
+            {emailDiagnosticResult && (
+              <div
+                className={`p-3 rounded-xl border text-xs ${
+                  emailDiagnosticResult.success
+                    ? 'bg-emerald-50 border-emerald-200 text-emerald-900'
+                    : 'bg-rose-50 border-rose-200 text-rose-900'
+                }`}
+              >
+                <p className="font-semibold">{emailDiagnosticResult.message}</p>
+              </div>
+            )}
           </div>
 
         </div>

@@ -80,6 +80,16 @@ export const adminService = {
     return response.data;
   },
 
+  getHealth: async () => {
+    const response = await api.get('/health');
+    return response.data;
+  },
+
+  testEmail: async (email) => {
+    const response = await api.post('/admin/test-email', { email });
+    return response.data;
+  },
+
   exportCsvUrl: (type) => {
     const token = localStorage.getItem('token');
     const baseUrl = import.meta.env.VITE_API_URL || '/api';
