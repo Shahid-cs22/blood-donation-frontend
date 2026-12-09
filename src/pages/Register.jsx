@@ -1,16 +1,18 @@
 import React, { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { Droplet, User, Mail, Phone, Calendar, MapPin, ArrowRight, ShieldCheck } from 'lucide-react';
 import PasswordInput from '../components/PasswordInput';
+import EmailTypoNotice from '../components/EmailTypoNotice';
 import toast from 'react-hot-toast';
 import { authService } from '../services/authService';
 
 export default function Register() {
+  const location = useLocation();
   const navigate = useNavigate();
 
   const [formData, setFormData] = useState({
     name: '',
-    email: '',
+    email: location.state?.prefillEmail || '',
     mobileNumber: '',
     password: '',
     confirmPassword: '',
@@ -143,6 +145,10 @@ export default function Register() {
                   className="w-full pl-11 pr-4 py-2.5 rounded-xl border border-slate-200 bg-white text-slate-900 text-sm focus:border-brand-red focus:ring-1 focus:ring-brand-red outline-none"
                 />
               </div>
+              <EmailTypoNotice
+                email={formData.email}
+                onApply={(corrected) => setFormData({ ...formData, email: corrected })}
+              />
             </div>
 
             <div>

@@ -5,6 +5,7 @@ import toast from 'react-hot-toast';
 import confetti from 'canvas-confetti';
 import { authService } from '../services/authService';
 import { useAuth } from '../context/AuthContext';
+import EmailTypoNotice from '../components/EmailTypoNotice';
 
 export default function VerifyOtp() {
   const location = useLocation();
@@ -13,14 +14,16 @@ export default function VerifyOtp() {
 
   const initialEmail =
     location.state?.email || sessionStorage.getItem('pendingVerifyEmail') || '';
+  const initialEmailDelivered = location.state?.emailDelivered;
+  const initialDevOtp = location.state?.devOtp || '';
 
   const [email, setEmail] = useState(initialEmail);
-  const [devOtp, setDevOtp] = useState(location.state?.devOtp || '');
-  const [emailDelivered, setEmailDelivered] = useState(location.state?.emailDelivered);
-  const [otp, setOtp] = useState(location.state?.devOtp || '');
+  const [devOtp, setDevOtp] = useState(initialDevOtp);
+  const [emailDelivered, setEmailDelivered] = useState(initialEmailDelivered);
+  const [otp, setOtp] = useState(initialDevOtp);
   const [loading, setLoading] = useState(false);
   const [resending, setResending] = useState(false);
-  const [timer, setTimer] = useState(60);
+  const [timer, setTimer] = useState(initialEmailDelivered === false && !initialDevOtp ? 0 : 60);
 
   useEffect(() => {
     let interval;
@@ -111,6 +114,11 @@ export default function VerifyOtp() {
           <p className="text-sm font-semibold text-brand-red mt-0.5">
             {email || 'your registered email'}
           </p>
+          <EmailTypoNotice
+            email={email}
+            actionLabel="Re-register with"
+            onApply={(corrected) => navigate('/register', { state: { prefillEmail: corrected } })}
+          />
         </div>
 
         {/* Email delivery notice when the provider accepted the message */}
@@ -194,20 +202,29 @@ export default function VerifyOtp() {
           </button>
         </form>
 
-        {/* Resend Link */}
-        <div className="pt-2 text-xs text-slate-500">
-          Didn't receive code?{' '}
-          {timer > 0 ? (
-            <span className="font-semibold text-slate-400">Resend in {timer}s</span>
-          ) : (
-            <button
-              onClick={handleResend}
-              disabled={resending}
-              className="font-semibold text-brand-red hover:underline"
-            >
-              {resending ? 'Sending...' : 'Resend Code'}
-            </button>
-          )}
+        {/* Resend & Edit Email Links */}
+        <div className="pt-2 space-y-2 text-xs text-slate-500">
+          <div>
+            Didn't receive code?{' '}
+            {timer > 0 ? (
+              <span className="font-semibold text-slate-400">Resend in {timer}s</span>
+            ) : (
+              <button
+                type="button"
+                onClick={handleResend}
+                disabled={resending}
+                className="font-semibold text-brand-red hover:underline"
+              >
+                {resending ? 'Sending...' : 'Resend Code'}
+              </button>
+            )}
+          </div>
+          <div>
+            Entered the wrong email?{' '}
+            <Link to="/register" className="font-semibold text-slate-700 hover:text-brand-red underline">
+              Register with another email
+            </Link>
+          </div>
         </div>
 
       </div>

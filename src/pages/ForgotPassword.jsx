@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { Mail, ArrowRight, ArrowLeft, KeyRound } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { authService } from '../services/authService';
+import EmailTypoNotice from '../components/EmailTypoNotice';
 
 export default function ForgotPassword() {
   const navigate = useNavigate();
@@ -92,6 +93,13 @@ export default function ForgotPassword() {
                 className="w-full pl-11 pr-4 py-2.5 rounded-xl border border-slate-200 bg-white text-slate-900 text-sm focus:border-brand-red focus:ring-1 focus:ring-brand-red outline-none"
               />
             </div>
+            <EmailTypoNotice
+              email={email}
+              onApply={(corrected) => {
+                setEmail(corrected);
+                if (deliveryError) setDeliveryError('');
+              }}
+            />
           </div>
 
           <button
