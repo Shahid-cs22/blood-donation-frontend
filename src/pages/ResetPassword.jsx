@@ -1,6 +1,6 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useLocation, useNavigate, Link } from 'react-router-dom';
-import { ArrowRight, ArrowLeft, KeyRound, Sparkles } from 'lucide-react';
+import { ArrowRight, ArrowLeft, KeyRound, Sparkles, RefreshCw } from 'lucide-react';
 import PasswordInput from '../components/PasswordInput';
 import toast from 'react-hot-toast';
 import { authService } from '../services/authService';
@@ -9,16 +9,32 @@ export default function ResetPassword() {
   const location = useLocation();
   const navigate = useNavigate();
 
-  const [email, setEmail] = useState(location.state?.email || '');
-  const [devOtp] = useState(location.state?.devOtp || '');
-  const [emailDelivered] = useState(location.state?.emailDelivered);
+  const initialEmail =
+    location.state?.email || sessionStorage.getItem('pendingResetEmail') || '';
+
+  const [email, setEmail] = useState(initialEmail);
+  const [devOtp, setDevOtp] = useState(location.state?.devOtp || '');
+  const [emailDelivered, setEmailDelivered] = useState(location.state?.emailDelivered);
   const [otp, setOtp] = useState(location.state?.devOtp || '');
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [loading, setLoading] = useState(false);
+  const [resending, setResending] = useState(false);
+  const [timer, setTimer] = useState(initialEmail ? 60 : 0);
+
+  useEffect(() => {
+    if (timer <= 0) return undefined;
+    const interval = setInterval(() => setTimer((t) => Math.max(0, t - 1)), 1000);
+    return () => clearInterval(interval);
+  }, [timer]);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+
+    if (!email.trim()) {
+      toast.error('Please enter your registered email address.');
+      return;
+    }
 
     if (newPassword !== confirmPassword) {
       toast.error('Passwords do not match.');
@@ -32,8 +48,9 @@ export default function ResetPassword() {
 
     setLoading(true);
     try {
-      const res = await authService.resetPassword(email, otp.trim(), newPassword);
+      const res = await authService.resetPassword(email.trim(), otp.trim(), newPassword);
       if (res.success) {
+        sessionStorage.removeItem('pendingResetEmail');
         toast.success(res.message);
         navigate('/login');
       }
@@ -41,6 +58,40 @@ export default function ResetPassword() {
       toast.error(err.response?.data?.message || 'Failed to reset password.');
     } finally {
       setLoading(false);
+    }
+  };
+
+  const handleResend = async () => {
+    if (timer > 0) return;
+    if (!email.trim()) {
+      toast.error('Please enter your registered email address first.');
+      return;
+    }
+
+    setResending(true);
+    try {
+      const normalizedEmail = email.trim();
+      sessionStorage.setItem('pendingResetEmail', normalizedEmail);
+      const res = await authService.resendOtp(normalizedEmail, 'RESET_PASSWORD');
+      if (res.success) {
+        if (res.emailDelivered === false && !res.devOtp) {
+          toast.error(res.message || 'Could not send password reset email right now.');
+          setEmailDelivered(false);
+          setDevOtp('');
+          setOtp('');
+          setTimer(0);
+          return;
+        }
+        toast.success(res.message);
+        setEmailDelivered(res.emailDelivered);
+        setDevOtp(res.devOtp || '');
+        setOtp(res.devOtp || '');
+        setTimer(60);
+      }
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Failed to resend reset code.');
+    } finally {
+      setResending(false);
     }
   };
 
@@ -57,14 +108,29 @@ export default function ResetPassword() {
             Set New Password
           </h2>
           <p className="text-sm text-slate-500 mt-1">
-            Enter the 6-digit OTP code sent to your email and your new password.
+            {emailDelivered === false && !devOtp
+              ? 'We could not send a reset code to'
+              : 'Enter the 6-digit OTP code sent to'}
           </p>
+          {email && (
+            <p className="text-sm font-semibold text-brand-red mt-0.5">
+              {email}
+            </p>
+          )}
         </div>
+
+        {emailDelivered === true && !devOtp && (
+          <div className="bg-emerald-50 border border-emerald-200 text-emerald-900 rounded-xl p-3 text-xs text-left">
+            <p className="font-semibold">
+              The email provider accepted your reset code. Check your Inbox and Spam or Promotions folder, or use Resend Code below if needed.
+            </p>
+          </div>
+        )}
 
         {emailDelivered === false && !devOtp && (
           <div className="bg-rose-50 border border-rose-200 text-rose-900 rounded-xl p-3 text-xs text-left">
             <p className="font-semibold">
-              The email service could not accept the reset code. Please request a new code after the service is configured.
+              The email service could not accept the reset code. Try Resend Code below or request a new code after the service is configured.
             </p>
             <Link to="/forgot-password" className="inline-block mt-2 font-bold underline">
               Request another code
@@ -95,7 +161,7 @@ export default function ResetPassword() {
         )}
 
         <form onSubmit={handleSubmit} className="space-y-4 text-left">
-          {!location.state?.email && (
+          {!initialEmail && (
             <div>
               <label className="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1.5">
                 Email Address
@@ -112,9 +178,22 @@ export default function ResetPassword() {
           )}
 
           <div>
-            <label className="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1.5">
-              6-Digit Reset Code
-            </label>
+            <div className="flex items-center justify-between mb-1.5">
+              <label className="block text-xs font-semibold text-slate-700 uppercase tracking-wider">
+                6-Digit Reset Code
+              </label>
+              <button
+                type="button"
+                disabled={timer > 0 || resending}
+                onClick={handleResend}
+                className="inline-flex items-center gap-1 text-xs font-semibold text-brand-red hover:text-[#a62422] disabled:text-slate-400 disabled:cursor-not-allowed transition-colors"
+              >
+                <RefreshCw className={`w-3 h-3 ${resending ? 'animate-spin' : ''}`} />
+                <span>
+                  {resending ? 'Sending...' : timer > 0 ? `Resend in ${timer}s` : 'Resend Code'}
+                </span>
+              </button>
+            </div>
             <input
               type="text"
               required

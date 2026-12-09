@@ -64,7 +64,11 @@ export default function Register() {
       if (res.success) {
         const targetEmail = res.email || formData.email;
         sessionStorage.setItem('pendingVerifyEmail', targetEmail);
-        toast.success(res.message);
+        if (res.emailDelivered === false && !res.devOtp) {
+          toast.error(res.message || 'Account created, but we could not send the verification email.');
+        } else {
+          toast.success(res.message);
+        }
         navigate('/verify-otp', {
           state: {
             email: targetEmail,

@@ -8,6 +8,7 @@ export default function ForgotPassword() {
   const navigate = useNavigate();
   const [email, setEmail] = useState('');
   const [loading, setLoading] = useState(false);
+  const [deliveryError, setDeliveryError] = useState('');
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -17,14 +18,33 @@ export default function ForgotPassword() {
     }
 
     setLoading(true);
+    setDeliveryError('');
     try {
-      const res = await authService.forgotPassword(email);
+      const normalizedEmail = email.trim();
+      const res = await authService.forgotPassword(normalizedEmail);
       if (res.success) {
+        if (res.emailDelivered === false && !res.devOtp) {
+          const failureMsg =
+            res.message || 'We could not send the reset code right now. Please try again shortly.';
+          toast.error(failureMsg);
+          setDeliveryError(failureMsg);
+          return;
+        }
+
+        sessionStorage.setItem('pendingResetEmail', normalizedEmail);
         toast.success(res.message);
-        navigate('/reset-password', { state: { email, devOtp: res.devOtp, emailDelivered: res.emailDelivered } });
+        navigate('/reset-password', {
+          state: {
+            email: normalizedEmail,
+            devOtp: res.devOtp,
+            emailDelivered: res.emailDelivered
+          }
+        });
       }
     } catch (err) {
-      toast.error(err.response?.data?.message || 'Failed to request password reset code.');
+      const errMsg = err.response?.data?.message || 'Failed to request password reset code.';
+      toast.error(errMsg);
+      setDeliveryError(errMsg);
     } finally {
       setLoading(false);
     }
@@ -47,6 +67,12 @@ export default function ForgotPassword() {
           </p>
         </div>
 
+        {deliveryError && (
+          <div className="bg-rose-50 border border-rose-200 text-rose-900 rounded-xl p-3 text-xs text-left">
+            <p className="font-semibold">{deliveryError}</p>
+          </div>
+        )}
+
         <form onSubmit={handleSubmit} className="space-y-4 text-left">
           <div>
             <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
@@ -59,7 +85,10 @@ export default function ForgotPassword() {
                 required
                 placeholder="e.g. rahul@example.com"
                 value={email}
-                onChange={(e) => setEmail(e.target.value)}
+                onChange={(e) => {
+                  setEmail(e.target.value);
+                  if (deliveryError) setDeliveryError('');
+                }}
                 className="w-full pl-11 pr-4 py-2.5 rounded-xl border border-slate-200 bg-white text-slate-900 text-sm focus:border-brand-red focus:ring-1 focus:ring-brand-red outline-none"
               />
             </div>

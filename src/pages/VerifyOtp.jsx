@@ -65,6 +65,14 @@ export default function VerifyOtp() {
     try {
       const res = await authService.resendOtp(email.trim(), 'VERIFY_EMAIL');
       if (res.success) {
+        if (res.emailDelivered === false && !res.devOtp) {
+          toast.error(res.message || 'Could not send verification email right now.');
+          setEmailDelivered(false);
+          setDevOtp('');
+          setOtp('');
+          setTimer(0);
+          return;
+        }
         toast.success(res.message);
         setEmailDelivered(res.emailDelivered);
         setDevOtp(res.devOtp || '');
