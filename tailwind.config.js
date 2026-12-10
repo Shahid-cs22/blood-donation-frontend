@@ -8,14 +8,14 @@ export default {
     extend: {
       colors: {
         brand: {
-          red: '#BB2B29',
-          dark: '#1E293B',
-          light: '#FEE2E2',
-          soft: '#FCA5A5',
+          red: '#B42332',
+          dark: '#182322',
+          light: '#FDE9E6',
+          soft: '#E7A09D',
           white: '#FFFFFF',
-          darkBg: '#F8FAFC',
+          darkBg: '#F7F8F5',
           darkCard: '#FFFFFF',
-          darkBorder: '#E2E8F0'
+          darkBorder: '#E5E9E4'
         }
       },
       fontFamily: {
@@ -23,8 +23,8 @@ export default {
         heading: ['"Plus Jakarta Sans"', 'Lufga', 'sans-serif']
       },
       boxShadow: {
-        'brand-glow': '0 10px 30px -5px rgba(187, 43, 41, 0.25)',
-        'card-soft': '0 4px 20px -2px rgba(83, 4, 4, 0.05)',
+        'brand-glow': '0 12px 30px -5px rgba(180, 35, 50, 0.24)',
+        'card-soft': '0 10px 30px -4px rgba(24, 35, 34, 0.08)',
       },
       borderRadius: {
         '2xl': '1.25rem',

@@ -453,11 +453,12 @@ export default function AdminDashboard() {
               })()}
             </div>
 
-            {healthInfo?.emailConfigured && (healthInfo.emailTransports || []).every((t) => t === 'smtp') && (
+            {healthInfo?.emailConfigured && (
               <div className="bg-amber-50 border border-amber-200 text-amber-900 rounded-xl p-3 text-xs">
-                <p className="font-semibold">
-                  Render Free blocks outbound SMTP ports (25, 465, 587). Add <code>EMAIL_WEBHOOK_URL</code> (Google Apps Script) or <code>BREVO_API_KEY</code> + <code>EMAIL_FROM</code> in Render Environment so live OTP emails deliver to every donor.
-                </p>
+                <p className="font-semibold">A configured provider is not a delivery test. Resend requires <code>EMAIL_FROM</code> to use a verified domain; a Gmail sender is rejected.</p>
+                {(healthInfo.emailTransports || []).includes('smtp') && (
+                  <p className="mt-1">Render Free blocks outbound SMTP ports (25, 465, 587). If you don’t own a sending domain, configure the secure Google Apps Script email webhook described in the backend setup guide.</p>
+                )}
               </div>
             )}
 

@@ -1,808 +1,362 @@
 import React, { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
-  Droplet,
-  Search,
-  HeartHandshake,
-  AlertCircle,
-  Calendar,
-  ShieldCheck,
-  ArrowRight,
-  Clock,
-  Sparkles,
-  Users,
   Activity,
-  CheckCircle,
+  ArrowDownRight,
+  ArrowRight,
+  Check,
   ChevronDown,
-  PhoneCall,
-  Heart,
-  Star,
-  Quote,
+  Clock3,
+  Droplet,
+  HeartHandshake,
+  LifeBuoy,
   Mail,
   MapPin,
-  Send
+  Search,
+  Send,
+  ShieldCheck,
+  Sparkles,
+  Users
 } from 'lucide-react';
+import toast from 'react-hot-toast';
 import BloodGroupMatrix from '../components/BloodGroupMatrix';
 import BloodRequestCard from '../components/BloodRequestCard';
 import CampCard from '../components/CampCard';
+import { useAuth } from '../context/AuthContext';
 import { bloodRequestService } from '../services/bloodRequestService';
 import { campService } from '../services/campService';
 import { contactService } from '../services/contactService';
-import { useAuth } from '../context/AuthContext';
-import toast from 'react-hot-toast';
+
+const faqs = [
+  {
+    q: 'Who can register as a donor?',
+    a: 'Adults who are healthy and meet local blood-bank eligibility criteria can register. A licensed blood bank or clinician will confirm your eligibility before donation.'
+  },
+  {
+    q: 'Will my phone number be visible to everyone?',
+    a: 'No. Donor contact details are kept private. A person can send a contact request, and the donor decides whether to accept it.'
+  },
+  {
+    q: 'Does Blood Hero store or supply blood?',
+    a: 'No. Blood Hero is a volunteer coordination platform. Blood collection, compatibility testing, eligibility, and transfusions are handled by licensed medical professionals.'
+  },
+  {
+    q: 'How do I post an urgent request?',
+    a: 'Create an account, verify your email, and use Request Blood to share the blood type, hospital, location, and date needed. Keep a hospital blood bank involved throughout.'
+  }
+];
 
 export default function Home() {
   const { isLoggedIn, isDonor } = useAuth();
   const navigate = useNavigate();
-
   const [urgentRequests, setUrgentRequests] = useState([]);
   const [upcomingCamps, setUpcomingCamps] = useState([]);
-  const [loading, setLoading] = useState(true);
+  const [feedsLoading, setFeedsLoading] = useState(true);
+  const [requestsUnavailable, setRequestsUnavailable] = useState(false);
+  const [campsUnavailable, setCampsUnavailable] = useState(false);
   const [openFaq, setOpenFaq] = useState(0);
+  const [contactForm, setContactForm] = useState({ name: '', email: '', phone: '', subject: '', message: '' });
+  const [submittingContact, setSubmittingContact] = useState(false);
 
   useEffect(() => {
+    let active = true;
     const loadHomeData = async () => {
-      try {
-        const [reqRes, campRes] = await Promise.all([
-          bloodRequestService.getAllRequests({ limit: 3, priority: 'Critical' }),
-          campService.getCamps({ limit: 3 })
-        ]);
-        if (reqRes.success) setUrgentRequests(reqRes.requests || []);
-        if (campRes.success) setUpcomingCamps(campRes.camps || []);
-      } catch (err) {
-        console.error('Error loading homepage data:', err);
-      } finally {
-        setLoading(false);
-      }
+      const [requestsResult, campsResult] = await Promise.allSettled([
+        bloodRequestService.getAllRequests({ limit: 3, priority: 'Critical' }),
+        campService.getCamps({ limit: 3 })
+      ]);
+
+      if (!active) return;
+      const requestsOk = requestsResult.status === 'fulfilled' && requestsResult.value?.success;
+      const campsOk = campsResult.status === 'fulfilled' && campsResult.value?.success;
+      if (requestsOk) setUrgentRequests(requestsResult.value.requests || []);
+      if (campsOk) setUpcomingCamps(campsResult.value.camps || []);
+      setRequestsUnavailable(!requestsOk);
+      setCampsUnavailable(!campsOk);
+      setFeedsLoading(false);
     };
+
     loadHomeData();
+    return () => { active = false; };
   }, []);
 
   const handleCampRegister = async (camp) => {
     if (!isLoggedIn) {
-      toast.error('Please log in to register for donation camps.');
+      toast.error('Sign in to register for a donation drive.');
       navigate('/login');
       return;
     }
+
     try {
-      const res = await campService.registerForCamp(camp._id);
-      if (res.success) {
-        toast.success(`Registered for ${camp.campName}!`);
+      const result = await campService.registerForCamp(camp._id);
+      if (result.success) {
+        toast.success(`You’re registered for ${camp.campName}.`);
         const refreshed = await campService.getCamps({ limit: 3 });
-        if (refreshed.success) setUpcomingCamps(refreshed.camps);
+        if (refreshed.success) setUpcomingCamps(refreshed.camps || []);
       }
-    } catch (err) {
-      toast.error(err.response?.data?.message || 'Could not register for camp.');
+    } catch (error) {
+      toast.error(error.response?.data?.message || 'Could not register. Please try again.');
     }
   };
 
-  const [contactForm, setContactForm] = useState({
-    name: '',
-    email: '',
-    phone: '',
-    subject: '',
-    message: ''
-  });
-  const [submittingContact, setSubmittingContact] = useState(false);
-
-  const handleContactSubmit = async (e) => {
-    e.preventDefault();
+  const handleContactSubmit = async (event) => {
+    event.preventDefault();
     setSubmittingContact(true);
     try {
-      const res = await contactService.submitInquiry(contactForm);
-      if (res.success) {
-        toast.success(res.message || 'Thank you! Your message has been received.');
+      const result = await contactService.submitInquiry(contactForm);
+      if (result.success) {
+        toast.success(result.message || 'Thanks. Your message has been received.');
         setContactForm({ name: '', email: '', phone: '', subject: '', message: '' });
       }
-    } catch (err) {
-      toast.error(err.response?.data?.message || 'Could not send message. Please try again.');
+    } catch (error) {
+      toast.error(error.response?.data?.message || 'Could not send your message. Please try again.');
     } finally {
       setSubmittingContact(false);
     }
   };
 
-  const successStories = [
-    {
-      name: 'Priya Narayanan',
-      role: 'Recipient Mother',
-      bloodGroup: 'O-',
-      city: 'Chennai',
-      quote: 'When my 6-year-old son required 2 units of rare O- blood for emergency dengue treatment at midnight, Blood Hero connected us with an eligible voluntary donor in just 22 minutes. You literally saved my child’s life.',
-      date: 'March 2026',
-      rating: 5
-    },
-    {
-      name: 'Karthik Sundaram',
-      role: 'Voluntary Donor (18x)',
-      bloodGroup: 'B+',
-      city: 'Coimbatore',
-      quote: 'I love how Blood Hero protects donor privacy. I receive alerts only when my specific blood type is needed nearby, and the appointment booking takes seconds. Donating blood is the easiest way to be a real-life hero.',
-      date: 'February 2026',
-      rating: 5
-    },
-    {
-      name: 'Dr. Aruna Sengupta',
-      role: 'Senior Hematologist',
-      bloodGroup: 'AB+',
-      city: 'Bangalore',
-      quote: 'Having voluntary donors coordinate through verified real-time alerts bridges the critical golden hour for accident trauma cases. Blood Hero has become an indispensable network for healthcare providers.',
-      date: 'January 2026',
-      rating: 5
-    }
-  ];
-
-  const faqs = [
-    {
-      q: 'Who can donate blood?',
-      a: 'Any healthy individual between 18 and 65 years of age weighing at least 50 kg is eligible. Hemoglobin level must be at least 12.5 g/dl, and at least 3 months must have elapsed since your last whole blood donation.'
-    },
-    {
-      q: 'How does Blood Hero protect my privacy?',
-      a: 'Your phone number and email are never displayed publicly. When someone requires your blood group, they submit a verified in-app Contact Request. Only after you review and accept do they receive your contact coordinates.'
-    },
-    {
-      q: 'How long does a blood donation take?',
-      a: 'The actual blood donation takes just 8 to 15 minutes! The entire appointment—including registration, quick health screening, donation, and refreshments—takes approximately 30 to 45 minutes.'
-    },
-    {
-      q: 'Can I donate if I recently had a fever or cold?',
-      a: 'You should be completely free of symptoms, fever, and antibiotics for at least 7 days before donating blood.'
-    }
-  ];
-
   return (
-    <div className="space-y-16 pb-20">
-      
-      {/* 1. HERO SECTION - CLASSIC MEDICAL DESIGN */}
-      <section className="relative overflow-hidden pt-8 sm:pt-16 pb-12 sm:pb-20 px-4 sm:px-6 lg:px-8 bg-gradient-to-b from-red-50/70 via-white to-slate-50/50">
-        
-        {/* Subtle Decorative Elements */}
-        <div className="absolute top-12 left-10 w-20 h-20 rounded-full bg-red-100/60 blur-xl pointer-events-none" />
-        <div className="absolute top-40 right-12 w-32 h-32 rounded-full bg-red-100/40 blur-2xl pointer-events-none" />
+    <div className="pb-24">
+      <section className="home-hero relative overflow-hidden px-4 sm:px-6 lg:px-8 pt-12 sm:pt-16 lg:pt-20 pb-14 sm:pb-20">
+        <div className="absolute inset-0 pointer-events-none" aria-hidden="true">
+          <div className="home-glow home-glow-one" />
+          <div className="home-glow home-glow-two" />
+          <div className="home-grid" />
+        </div>
+        <div className="relative max-w-7xl mx-auto grid gap-12 lg:grid-cols-[1.08fr_0.92fr] items-center">
+          <div className="max-w-2xl">
+            <div className="inline-flex items-center gap-2 rounded-full border border-rose-200 bg-white/80 px-3.5 py-2 text-[11px] font-bold uppercase tracking-[0.13em] text-brand-red shadow-sm">
+              <span className="w-2 h-2 rounded-full bg-emerald-500" />
+              Voluntary donor network · South Tamil Nadu
+            </div>
 
-        <div className="max-w-7xl mx-auto">
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 items-center">
-            
-            {/* Left Content */}
-            <div className="lg:col-span-7 space-y-6 text-center lg:text-left z-10">
-              
-              <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-red-50 border border-red-200">
-                <span className="w-2 h-2 rounded-full bg-brand-red animate-pulse" />
-                <span className="text-xs font-bold tracking-wider uppercase text-brand-red">
-                  Voluntary Life-Saving Network
-                </span>
+            <h1 className="mt-6 text-[2.55rem] sm:text-6xl lg:text-[4.25rem] font-extrabold leading-[1.04] tracking-[-0.055em] text-slate-950">
+              The right donor,
+              <span className="block text-brand-red">closer than you think.</span>
+            </h1>
+            <p className="mt-6 max-w-xl text-base sm:text-lg leading-8 text-slate-600">
+              Find voluntary blood donors, share an urgent request, or join a local donation drive. Blood Hero helps people coordinate quickly and respectfully.
+            </p>
+
+            <div className="mt-8 flex flex-col sm:flex-row gap-3">
+              <Link to="/requests/create" className="inline-flex items-center justify-center gap-2 rounded-2xl bg-brand-red px-6 py-4 text-sm font-bold text-white shadow-brand-glow transition hover:-translate-y-0.5 hover:bg-red-800">
+                <LifeBuoy className="w-4 h-4" /> I need blood <ArrowRight className="w-4 h-4" />
+              </Link>
+              <Link to="/donors" className="inline-flex items-center justify-center gap-2 rounded-2xl border border-slate-200 bg-white px-6 py-4 text-sm font-bold text-slate-800 shadow-sm transition hover:-translate-y-0.5 hover:border-slate-300 hover:bg-slate-50">
+                <Search className="w-4 h-4 text-brand-red" /> Find a donor
+              </Link>
+            </div>
+
+            <div className="mt-8 flex flex-wrap items-center gap-x-6 gap-y-3 text-xs font-semibold text-slate-500">
+              <span className="inline-flex items-center gap-2"><ShieldCheck className="w-4 h-4 text-emerald-600" /> Donor contact stays private</span>
+              <span className="inline-flex items-center gap-2"><HeartHandshake className="w-4 h-4 text-brand-red" /> Community-led, voluntary</span>
+            </div>
+          </div>
+
+          <div className="relative lg:pl-6">
+            <div className="absolute -inset-5 rounded-[2.5rem] bg-gradient-to-br from-rose-100 via-transparent to-emerald-100/80 blur-2xl" />
+            <div className="relative rounded-[2rem] border border-white/90 bg-white/95 p-5 sm:p-7 shadow-[0_32px_90px_rgba(24,35,34,0.13)] backdrop-blur">
+              <div className="flex items-start justify-between gap-4">
+                <div>
+                  <span className="text-[10px] uppercase tracking-[0.17em] font-bold text-slate-400">Choose your next step</span>
+                  <h2 className="mt-1 text-2xl font-extrabold tracking-tight text-slate-900">Help starts here.</h2>
+                </div>
+                <span className="w-11 h-11 rounded-2xl bg-rose-50 text-brand-red flex items-center justify-center"><Droplet className="w-5 h-5 fill-current" /></span>
               </div>
 
-              <h1 className="text-3xl sm:text-5xl lg:text-6xl font-black text-slate-900 tracking-tight leading-[1.15] break-words">
-                EVERYONE COULD <br />
-                <span className="text-brand-red relative inline-block">
-                  BE A HERO
-                  <svg className="absolute -bottom-2 left-0 w-full h-3 text-red-200 -z-10" viewBox="0 0 100 20" preserveAspectRatio="none">
-                    <path d="M0 15 Q50 0 100 15" stroke="currentColor" strokeWidth="6" fill="transparent" />
-                  </svg>
-                </span>
-              </h1>
-
-              <p className="text-base sm:text-lg font-normal text-slate-600 max-w-xl mx-auto lg:mx-0 leading-relaxed">
-                Saving Lives, Spreading Smiles. Connect directly with voluntary blood donors, locate emergency requests, and join community blood drives.
-              </p>
-
-              {/* Action Buttons */}
-              <div className="flex flex-col sm:flex-row items-center justify-center lg:justify-start gap-3.5 pt-2">
-                <Link
-                  to="/donors"
-                  className="w-full sm:w-auto px-7 py-3.5 rounded-xl bg-brand-red text-white text-sm font-bold shadow-xs hover:bg-red-700 transition-all flex items-center justify-center gap-2 group"
-                >
-                  <Search className="w-4 h-4" />
-                  <span>Find a Donor</span>
+              <div className="mt-6 space-y-3">
+                <Link to="/requests/create" className="group flex items-center gap-4 rounded-2xl border border-rose-100 bg-rose-50/60 p-4 transition hover:border-rose-200 hover:bg-rose-50">
+                  <span className="w-11 h-11 rounded-xl bg-brand-red text-white flex items-center justify-center shadow-sm"><Activity className="w-5 h-5" /></span>
+                  <span className="min-w-0 flex-1"><span className="block text-sm font-bold text-slate-900">Post an urgent request</span><span className="mt-1 block text-xs text-slate-500">Share the details with nearby volunteers.</span></span>
+                  <ArrowRight className="w-4 h-4 text-brand-red transition group-hover:translate-x-1" />
                 </Link>
-
-                {!isDonor ? (
-                  <Link
-                    to="/donor/register"
-                    className="w-full sm:w-auto px-7 py-3.5 rounded-xl bg-white text-slate-800 border border-slate-300 text-sm font-bold hover:bg-slate-50 transition-all flex items-center justify-center gap-2 shadow-xs"
-                  >
-                    <HeartHandshake className="w-4 h-4 text-brand-red" />
-                    <span>Become a Donor</span>
-                  </Link>
-                ) : (
-                  <Link
-                    to="/dashboard"
-                    className="w-full sm:w-auto px-7 py-3.5 rounded-xl bg-emerald-600 text-white text-sm font-bold hover:bg-emerald-700 shadow-xs transition-all flex items-center justify-center gap-2"
-                  >
-                    <CheckCircle className="w-4 h-4" />
-                    <span>Donor Profile Active</span>
+                <Link to="/donors" className="group flex items-center gap-4 rounded-2xl border border-slate-200 bg-white p-4 transition hover:border-slate-300 hover:bg-slate-50">
+                  <span className="w-11 h-11 rounded-xl bg-slate-900 text-white flex items-center justify-center"><Search className="w-5 h-5" /></span>
+                  <span className="min-w-0 flex-1"><span className="block text-sm font-bold text-slate-900">Search the donor directory</span><span className="mt-1 block text-xs text-slate-500">Filter by blood group and location.</span></span>
+                  <ArrowRight className="w-4 h-4 text-slate-400 transition group-hover:translate-x-1" />
+                </Link>
+                {!isDonor && (
+                  <Link to="/donor/register" className="group flex items-center gap-4 rounded-2xl border border-slate-200 bg-white p-4 transition hover:border-slate-300 hover:bg-slate-50">
+                    <span className="w-11 h-11 rounded-xl bg-emerald-700 text-white flex items-center justify-center"><HeartHandshake className="w-5 h-5" /></span>
+                    <span className="min-w-0 flex-1"><span className="block text-sm font-bold text-slate-900">Become a volunteer donor</span><span className="mt-1 block text-xs text-slate-500">Create a profile and choose when you’re available.</span></span>
+                    <ArrowRight className="w-4 h-4 text-slate-400 transition group-hover:translate-x-1" />
                   </Link>
                 )}
               </div>
 
-              {/* Quick Trust Highlights */}
-              <div className="pt-6 border-t border-slate-200 flex items-center justify-center lg:justify-start gap-8 text-xs font-semibold text-slate-500">
-                <div className="flex items-center gap-2">
-                  <ShieldCheck className="w-4 h-4 text-emerald-600" />
-                  <span>Verified Donors</span>
-                </div>
-                <div className="flex items-center gap-2">
-                  <Clock className="w-4 h-4 text-brand-red" />
-                  <span>Instant Match</span>
-                </div>
-                <div className="flex items-center gap-2">
-                  <Heart className="w-4 h-4 text-brand-red fill-brand-red" />
-                  <span>100% Free Forever</span>
-                </div>
+              <div className="mt-5 flex items-center justify-between rounded-xl bg-slate-50 px-4 py-3 text-xs">
+                <span className="flex items-center gap-2 font-semibold text-slate-600"><MapPin className="w-3.5 h-3.5 text-brand-red" /> Nagercoil &amp; Kanyakumari</span>
+                <span className="font-bold text-slate-400">Tamil Nadu</span>
               </div>
-
-            </div>
-
-            {/* Right Card Representation */}
-            <div className="lg:col-span-5 relative">
-              <div className="relative mx-auto max-w-sm sm:max-w-md bg-white rounded-2xl p-6 shadow-xl border border-slate-200 overflow-hidden">
-                
-                {/* Visual Header */}
-                <div className="flex items-center justify-between mb-4">
-                  <div className="flex items-center gap-2">
-                    <div className="w-8 h-8 rounded-lg bg-red-50 border border-red-200 flex items-center justify-center text-brand-red font-bold text-xs">
-                      🩸
-                    </div>
-                    <span className="font-bold text-sm text-slate-900">
-                      Easy To Save People
-                    </span>
-                  </div>
-                  <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-red-50 text-brand-red border border-red-200">
-                    Live
-                  </span>
-                </div>
-
-                {/* Banner */}
-                <div className="relative rounded-xl bg-gradient-to-r from-slate-900 via-slate-800 to-brand-red text-white p-5 shadow-xs overflow-hidden mb-5">
-                  <div className="relative z-10">
-                    <span className="text-[10px] font-bold uppercase tracking-wider bg-white/20 px-2 py-0.5 rounded-md inline-block mb-1">
-                      Blood Donation Drive
-                    </span>
-                    <h3 className="text-xl font-bold mt-1 leading-snug">
-                      15 Minutes Is All That's Needed
-                    </h3>
-                    <p className="text-[11px] text-white/90 mt-1">
-                      To save someone's life today.
-                    </p>
-                  </div>
-                </div>
-
-                {/* Services Row */}
-                <div className="mb-5">
-                  <span className="text-xs font-bold text-slate-400 block mb-2">Quick Services</span>
-                  <div className="grid grid-cols-3 gap-2 text-center">
-                    <Link
-                      to="/donors"
-                      className="p-3 rounded-xl bg-slate-50 border border-slate-200 hover:border-red-200 hover:bg-white transition-all flex flex-col items-center gap-1.5"
-                    >
-                      <div className="w-8 h-8 rounded-lg bg-brand-red text-white flex items-center justify-center shadow-xs">
-                        <Search className="w-4 h-4" />
-                      </div>
-                      <span className="text-[11px] font-bold text-slate-700">Find Donor</span>
-                    </Link>
-
-                    <Link
-                      to="/requests/create"
-                      className="p-3 rounded-xl bg-slate-50 border border-slate-200 hover:border-red-200 hover:bg-white transition-all flex flex-col items-center gap-1.5"
-                    >
-                      <div className="w-8 h-8 rounded-lg bg-slate-800 text-white flex items-center justify-center shadow-xs">
-                        <AlertCircle className="w-4 h-4" />
-                      </div>
-                      <span className="text-[11px] font-bold text-slate-700">Need Blood</span>
-                    </Link>
-
-                    <Link
-                      to="/camps"
-                      className="p-3 rounded-xl bg-slate-50 border border-slate-200 hover:border-red-200 hover:bg-white transition-all flex flex-col items-center gap-1.5"
-                    >
-                      <div className="w-8 h-8 rounded-lg bg-red-600 text-white flex items-center justify-center shadow-xs">
-                        <Calendar className="w-4 h-4" />
-                      </div>
-                      <span className="text-[11px] font-bold text-slate-700">Camps</span>
-                    </Link>
-                  </div>
-                </div>
-
-                {/* Next Upcoming Donation Card */}
-                <div className="bg-slate-50 border border-slate-200 rounded-xl p-4">
-                  <div className="flex items-center justify-between mb-1">
-                    <span className="text-[10px] font-bold uppercase tracking-wider text-brand-red">
-                      Next Featured Camp
-                    </span>
-                    <span className="text-[10px] text-slate-400">Open for all</span>
-                  </div>
-                  <h4 className="font-bold text-sm text-slate-900">
-                    COMMUNITY HEALTH CENTER
-                  </h4>
-                  <p className="text-[11px] text-slate-500 flex items-center gap-1 mt-1">
-                    <Calendar className="w-3 h-3 text-brand-red" />
-                    <span>24 April | 10:00 AM • Free Health Checkup</span>
-                  </p>
-                </div>
-
-              </div>
-            </div>
-
-          </div>
-        </div>
-      </section>
-
-      {/* 2. LIVE DONATION STATISTICS COUNTER */}
-      <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="bg-gradient-to-r from-slate-900 via-slate-900 to-brand-red rounded-2xl p-6 sm:p-10 text-white shadow-xl relative overflow-hidden">
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-6 sm:gap-8 text-center relative z-10">
-            <div>
-              <span className="text-2xl sm:text-4xl lg:text-5xl font-black block tracking-tight">1,250+</span>
-              <span className="text-[11px] sm:text-xs md:text-sm font-semibold text-slate-300 uppercase tracking-wider mt-1 block">
-                Registered Donors
-              </span>
-            </div>
-            <div>
-              <span className="text-2xl sm:text-4xl lg:text-5xl font-black block tracking-tight">3,400+</span>
-              <span className="text-[11px] sm:text-xs md:text-sm font-semibold text-slate-300 uppercase tracking-wider mt-1 block">
-                Lives Saved
-              </span>
-            </div>
-            <div>
-              <span className="text-2xl sm:text-4xl lg:text-5xl font-black block tracking-tight">98.4%</span>
-              <span className="text-[11px] sm:text-xs md:text-sm font-semibold text-slate-300 uppercase tracking-wider mt-1 block">
-                Fulfillment Rate
-              </span>
-            </div>
-            <div>
-              <span className="text-2xl sm:text-4xl lg:text-5xl font-black block tracking-tight">45+</span>
-              <span className="text-[11px] sm:text-xs md:text-sm font-semibold text-slate-300 uppercase tracking-wider mt-1 block">
-                Donation Camps
-              </span>
             </div>
           </div>
         </div>
       </section>
 
-      {/* 3. BLOOD GROUP COMPATIBILITY MATRIX */}
-      <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <BloodGroupMatrix />
+      <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 -mt-2">
+        <div className="grid gap-3 sm:grid-cols-3">
+          {[
+            { icon: ShieldCheck, title: 'Privacy by choice', copy: 'Donors decide whether to accept a contact request.' },
+            { icon: Users, title: 'Volunteer network', copy: 'People coordinate directly with local hospitals.' },
+            { icon: Clock3, title: 'Act with clarity', copy: 'Share the blood type, location, and time needed.' }
+          ].map(({ icon: Icon, title, copy }) => (
+            <div key={title} className="flex gap-3 rounded-2xl border border-slate-200/80 bg-white p-4 sm:p-5 shadow-sm">
+              <span className="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-700 flex items-center justify-center shrink-0"><Icon className="w-5 h-5" /></span>
+              <div><h2 className="text-sm font-bold text-slate-900">{title}</h2><p className="mt-1 text-xs leading-5 text-slate-500">{copy}</p></div>
+            </div>
+          ))}
+        </div>
       </section>
 
-      {/* 4. LIVE URGENT BLOOD REQUESTS */}
-      <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="flex flex-col sm:flex-row items-start sm:items-end justify-between gap-4 mb-8">
+      <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-14 sm:pt-20">
+        <div className="grid gap-8 lg:grid-cols-[0.72fr_1.28fr] items-start">
+          <div className="lg:sticky lg:top-28">
+            <span className="inline-flex items-center gap-2 rounded-full bg-rose-50 px-3 py-1.5 text-[10px] font-bold uppercase tracking-[0.15em] text-brand-red"><Activity className="w-3.5 h-3.5" /> Community feed</span>
+            <h2 className="mt-4 text-3xl sm:text-4xl font-extrabold tracking-tight text-slate-900">Urgent requests</h2>
+            <p className="mt-3 text-sm leading-7 text-slate-600">See the critical requests currently shared with the community. Contact a hospital blood bank as well; this platform coordinates volunteers and does not supply blood.</p>
+            <Link to="/requests" className="mt-5 inline-flex items-center gap-2 text-sm font-bold text-brand-red hover:text-red-800">Browse all requests <ArrowRight className="w-4 h-4" /></Link>
+          </div>
+
           <div>
-            <span className="text-xs font-bold uppercase tracking-wider text-brand-red bg-red-50 border border-red-200 px-3 py-1 rounded-full">
-              Emergency Feed
-            </span>
-            <h2 className="text-2xl sm:text-3xl font-extrabold text-slate-900 mt-2">
-              Urgent Blood Requests
-            </h2>
-            <p className="text-xs sm:text-sm text-slate-500 mt-1">
-              Patients requiring immediate transfusion assistance. Every donor counts.
-            </p>
+            {feedsLoading ? (
+              <div className="rounded-3xl border border-slate-200 bg-white p-8 text-center text-sm text-slate-500">Loading current requests…</div>
+            ) : requestsUnavailable ? (
+              <div className="rounded-3xl border border-amber-200 bg-amber-50 p-6 sm:p-8">
+                <p className="text-sm font-bold text-amber-950">Live requests could not be loaded.</p>
+                <p className="mt-1 text-xs leading-5 text-amber-900/80">You can still open the requests directory or try again in a moment.</p>
+                <Link to="/requests" className="mt-4 inline-flex items-center gap-2 rounded-xl bg-white px-4 py-2.5 text-xs font-bold text-slate-800 shadow-sm">Open requests <ArrowRight className="w-3.5 h-3.5" /></Link>
+              </div>
+            ) : urgentRequests.length === 0 ? (
+              <div className="rounded-3xl border border-slate-200 bg-white p-8 sm:p-10">
+                <span className="w-12 h-12 rounded-2xl bg-emerald-50 text-emerald-700 flex items-center justify-center"><Check className="w-6 h-6" /></span>
+                <h3 className="mt-4 text-lg font-bold text-slate-900">No critical requests right now</h3>
+                <p className="mt-2 text-sm text-slate-500">Browse all open requests or register as a donor so the community can reach you when you’re available.</p>
+                <Link to="/donors" className="mt-5 inline-flex items-center gap-2 text-sm font-bold text-brand-red">Browse donors <ArrowRight className="w-4 h-4" /></Link>
+              </div>
+            ) : (
+              <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+                {urgentRequests.slice(0, 3).map((request) => <BloodRequestCard key={request._id} request={request} />)}
+              </div>
+            )}
           </div>
-
-          <Link
-            to="/requests"
-            className="text-xs font-bold text-brand-red hover:text-red-700 flex items-center gap-1 group"
-          >
-            <span>View All Requests</span>
-            <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
-          </Link>
         </div>
+      </section>
 
-        {urgentRequests.length === 0 ? (
-          <div className="bg-white rounded-2xl p-12 text-center border border-slate-200 shadow-xs">
-            <CheckCircle className="w-12 h-12 text-emerald-500 mx-auto mb-3" />
-            <h4 className="font-bold text-base text-slate-800">
-              No Pending Critical Requests
-            </h4>
-            <p className="text-xs text-slate-400 mt-1 max-w-sm mx-auto">
-              All critical requests have matching donors in progress. You can still browse other open requests.
-            </p>
+      <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-8 sm:pt-12">
+        <div className="rounded-[2rem] bg-slate-900 p-6 sm:p-10 lg:p-12 text-white overflow-hidden relative">
+          <div className="absolute -right-20 -top-28 w-80 h-80 rounded-full border border-white/10" />
+          <div className="absolute right-2 top-1/2 w-52 h-52 -translate-y-1/2 rounded-full border border-white/10" />
+          <div className="relative grid gap-8 lg:grid-cols-[0.8fr_1.2fr] items-center">
+            <div>
+              <span className="text-[10px] font-bold uppercase tracking-[0.18em] text-rose-300">Simple, human, local</span>
+              <h2 className="mt-3 text-3xl sm:text-4xl font-extrabold tracking-tight">One connection can make a difference.</h2>
+              <p className="mt-3 text-sm leading-7 text-slate-300">Here’s how the community coordinates while keeping donor choice at the center.</p>
+            </div>
+            <div className="grid gap-3 sm:grid-cols-3">
+              {[
+                ['01', 'Share a need', 'Post the blood group, hospital, and date needed.'],
+                ['02', 'Find a match', 'Search nearby volunteers and send a contact request.'],
+                ['03', 'Coordinate safely', 'The donor chooses whether to respond. The hospital leads care.']
+              ].map(([number, title, copy]) => (
+                <article key={number} className="rounded-2xl border border-white/10 bg-white/[0.06] p-4 sm:p-5">
+                  <span className="text-xs font-extrabold text-rose-300">{number}</span>
+                  <h3 className="mt-5 text-sm font-bold">{title}</h3>
+                  <p className="mt-2 text-xs leading-5 text-slate-300">{copy}</p>
+                </article>
+              ))}
+            </div>
           </div>
+        </div>
+      </section>
+
+      <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-8 sm:pt-12">
+        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-6">
+          <div>
+            <span className="text-[10px] uppercase tracking-[0.16em] font-bold text-slate-400">Meet nearby</span>
+            <h2 className="mt-2 text-3xl font-extrabold tracking-tight text-slate-900">Upcoming donation drives</h2>
+            <p className="mt-2 text-sm text-slate-500">Community events listed by organizers.</p>
+          </div>
+          <Link to="/camps" className="inline-flex items-center gap-2 text-sm font-bold text-brand-red">View all drives <ArrowRight className="w-4 h-4" /></Link>
+        </div>
+        {feedsLoading ? (
+          <div className="rounded-3xl border border-slate-200 bg-white p-8 text-center text-sm text-slate-500">Loading donation drives…</div>
+        ) : campsUnavailable ? (
+          <div className="rounded-3xl border border-amber-200 bg-amber-50 p-6 text-sm text-amber-950">The events feed is unavailable right now. <Link to="/camps" className="font-bold underline">Open all drives</Link>.</div>
+        ) : upcomingCamps.length === 0 ? (
+          <div className="rounded-3xl border border-slate-200 bg-white p-8 text-sm text-slate-500">No upcoming drives are listed yet. Check back soon.</div>
         ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-            {urgentRequests.map((req) => (
-              <BloodRequestCard key={req._id} request={req} />
-            ))}
+          <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+            {upcomingCamps.slice(0, 3).map((camp) => <CampCard key={camp._id} camp={camp} onRegister={handleCampRegister} isRegistered={false} />)}
           </div>
         )}
       </section>
 
-      {/* 5. HOW IT WORKS */}
-      <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="text-center max-w-xl mx-auto mb-12">
-          <span className="text-xs font-bold uppercase tracking-wider text-brand-red bg-red-50 border border-red-200 px-3 py-1 rounded-full">
-            Simple 4-Step Process
-          </span>
-          <h2 className="text-2xl sm:text-3xl font-extrabold text-slate-900 mt-2">
-            How Blood Hero Works
-          </h2>
-          <p className="text-xs sm:text-sm text-slate-500 mt-1">
-            Bridging the gap between voluntary heroes and emergency requirements smoothly and securely.
-          </p>
+      <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-8 sm:pt-12">
+        <div className="mb-6 max-w-2xl">
+          <span className="inline-flex items-center gap-2 rounded-full bg-emerald-50 px-3 py-1.5 text-[10px] font-bold uppercase tracking-[0.15em] text-emerald-800"><Sparkles className="w-3.5 h-3.5" /> Learn before you donate</span>
+          <h2 className="mt-4 text-3xl font-extrabold tracking-tight text-slate-900">Blood group compatibility</h2>
+          <p className="mt-2 text-sm leading-6 text-slate-500">This guide is informational only. A hospital must confirm blood type and cross-match before transfusion.</p>
         </div>
-
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
-          
-          <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-xs text-center">
-            <div className="w-12 h-12 rounded-xl bg-red-50 border border-red-200 text-brand-red font-black text-lg flex items-center justify-center mx-auto mb-4">
-              01
-            </div>
-            <h4 className="font-bold text-base text-slate-900 mb-2">
-              Register & Verify
-            </h4>
-            <p className="text-xs text-slate-500 leading-relaxed">
-              Create an account and verify your email with a secure 6-digit OTP code in under 60 seconds.
-            </p>
-          </div>
-
-          <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-xs text-center">
-            <div className="w-12 h-12 rounded-xl bg-red-50 border border-red-200 text-brand-red font-black text-lg flex items-center justify-center mx-auto mb-4">
-              02
-            </div>
-            <h4 className="font-bold text-base text-slate-900 mb-2">
-              Enroll as Donor
-            </h4>
-            <p className="text-xs text-slate-500 leading-relaxed">
-              Add your blood type, location, and donation history. You can pause or resume availability at any time.
-            </p>
-          </div>
-
-          <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-xs text-center">
-            <div className="w-12 h-12 rounded-xl bg-red-50 border border-red-200 text-brand-red font-black text-lg flex items-center justify-center mx-auto mb-4">
-              03
-            </div>
-            <h4 className="font-bold text-base text-slate-900 mb-2">
-              Smart Matching
-            </h4>
-            <p className="text-xs text-slate-500 leading-relaxed">
-              When someone nearby urgently requires your blood type, you receive instant alerts while your phone stays private.
-            </p>
-          </div>
-
-          <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-xs text-center">
-            <div className="w-12 h-12 rounded-xl bg-red-50 border border-red-200 text-brand-red font-black text-lg flex items-center justify-center mx-auto mb-4">
-              04
-            </div>
-            <h4 className="font-bold text-base text-slate-900 mb-2">
-              Save a Life
-            </h4>
-            <p className="text-xs text-slate-500 leading-relaxed">
-              Visit the hospital or camp, complete your 15-minute donation, and receive your digital Hero certificate.
-            </p>
-          </div>
-
-        </div>
+        <BloodGroupMatrix />
       </section>
 
-      {/* 6. UPCOMING DONATION CAMPS */}
-      <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="flex flex-col sm:flex-row items-start sm:items-end justify-between gap-4 mb-8">
-          <div>
-            <span className="text-xs font-bold uppercase tracking-wider text-brand-red bg-red-50 border border-red-200 px-3 py-1 rounded-full">
-              Community Drives
-            </span>
-            <h2 className="text-2xl sm:text-3xl font-extrabold text-slate-900 mt-2">
-              Upcoming Blood Donation Camps
-            </h2>
-            <p className="text-xs sm:text-sm text-slate-500 mt-1">
-              Join certified blood donation drives in your city organized with premier healthcare centers.
-            </p>
-          </div>
-
-          <Link
-            to="/camps"
-            className="text-xs font-bold text-brand-red hover:text-red-700 flex items-center gap-1 group"
-          >
-            <span>View All Camps</span>
-            <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
-          </Link>
+      <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-8 sm:pt-12 grid gap-10 lg:grid-cols-[0.9fr_1.1fr]">
+        <div>
+          <span className="text-[10px] uppercase tracking-[0.16em] font-bold text-slate-400">Questions &amp; answers</span>
+          <h2 className="mt-2 text-3xl font-extrabold tracking-tight text-slate-900">Good to know</h2>
+          <p className="mt-3 text-sm leading-7 text-slate-600">The platform supports coordination. Donation eligibility and transfusion decisions belong to medical professionals.</p>
+          <Link to="/donor/register" className="mt-5 inline-flex items-center gap-2 text-sm font-bold text-brand-red">Learn about donating <ArrowDownRight className="w-4 h-4" /></Link>
         </div>
-
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-          {upcomingCamps.map((camp) => (
-            <CampCard
-              key={camp._id}
-              camp={camp}
-              onRegister={handleCampRegister}
-              isRegistered={false}
-            />
-          ))}
-        </div>
-      </section>
-
-      {/* 7. SUCCESS STORIES & TESTIMONIALS */}
-      <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="text-center max-w-xl mx-auto mb-12">
-          <span className="text-xs font-bold uppercase tracking-wider text-brand-red bg-red-50 border border-red-200 px-3 py-1 rounded-full">
-            Real Impact
-          </span>
-          <h2 className="text-2xl sm:text-3xl font-extrabold text-slate-900 mt-2">
-            Stories That Warm the Heart
-          </h2>
-          <p className="text-xs sm:text-sm text-slate-500 mt-1">
-            Real testimonies from patients whose lives were saved and donors who made it possible.
-          </p>
-        </div>
-
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6 sm:gap-8">
-          {successStories.map((story, idx) => (
-            <div
-              key={idx}
-              className="bg-white rounded-2xl p-6 sm:p-8 border border-slate-200 shadow-xs hover:shadow-md transition-all duration-200 relative flex flex-col justify-between group"
-            >
-              <div>
-                {/* 5-Star Rating & Blood Group Pill */}
-                <div className="flex items-center justify-between mb-4">
-                  <div className="flex items-center gap-1 text-amber-400">
-                    {[...Array(story.rating)].map((_, i) => (
-                      <Star key={i} className="w-4 h-4 fill-amber-400 text-amber-400" />
-                    ))}
-                  </div>
-                  <span className="px-2.5 py-0.5 rounded-full bg-red-50 border border-red-200 text-brand-red font-bold text-xs">
-                    {story.bloodGroup}
-                  </span>
-                </div>
-
-                {/* Quote Text */}
-                <p className="text-xs sm:text-sm text-slate-600 leading-relaxed italic mb-6">
-                  "{story.quote}"
-                </p>
-              </div>
-
-              {/* Author Info */}
-              <div className="pt-4 border-t border-slate-100 flex items-center justify-between">
-                <div>
-                  <h4 className="font-bold text-sm text-slate-900">
-                    {story.name}
-                  </h4>
-                  <p className="text-[11px] font-medium text-slate-500">
-                    {story.role} • {story.city}
-                  </p>
-                </div>
-                <span className="text-[10px] text-slate-400 font-medium">
-                  {story.date}
-                </span>
-              </div>
+        <div className="divide-y divide-slate-200 rounded-3xl border border-slate-200 bg-white px-5 sm:px-7">
+          {faqs.map((faq, index) => (
+            <div key={faq.q} className="py-4">
+              <button type="button" className="flex w-full items-center justify-between gap-4 text-left" aria-expanded={openFaq === index} aria-controls={`home-faq-${index}`} onClick={() => setOpenFaq(openFaq === index ? -1 : index)}>
+                <span className="text-sm font-bold text-slate-900">{faq.q}</span>
+                <ChevronDown className={`w-4 h-4 shrink-0 text-slate-400 transition-transform ${openFaq === index ? 'rotate-180' : ''}`} />
+              </button>
+              {openFaq === index && <p id={`home-faq-${index}`} className="mt-3 pr-8 text-sm leading-6 text-slate-600">{faq.a}</p>}
             </div>
           ))}
         </div>
       </section>
 
-      {/* 8. FREQUENTLY ASKED QUESTIONS */}
-      <section className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="text-center mb-10">
-          <span className="text-xs font-bold uppercase tracking-wider text-brand-red bg-red-50 border border-red-200 px-3 py-1 rounded-full">
-            Got Questions?
-          </span>
-          <h2 className="text-2xl sm:text-3xl font-extrabold text-slate-900 mt-2">
-            Frequently Asked Questions
-          </h2>
-        </div>
-
-        <div className="space-y-3">
-          {faqs.map((faq, idx) => {
-            const isOpen = openFaq === idx;
-            return (
-              <div
-                key={idx}
-                className="bg-white rounded-xl border border-slate-200 shadow-xs overflow-hidden transition-colors"
-              >
-                <button
-                  onClick={() => setOpenFaq(isOpen ? -1 : idx)}
-                  className="w-full p-5 text-left font-bold text-sm sm:text-base text-slate-900 flex items-center justify-between gap-4"
-                >
-                  <span>{faq.q}</span>
-                  <ChevronDown
-                    className={`w-5 h-5 text-brand-red shrink-0 transition-transform ${
-                      isOpen ? 'rotate-180' : ''
-                    }`}
-                  />
-                </button>
-                {isOpen && (
-                  <div className="px-5 pb-5 text-xs sm:text-sm text-slate-600 leading-relaxed border-t border-slate-100 pt-3">
-                    {faq.a}
-                  </div>
-                )}
-              </div>
-            );
-          })}
-        </div>
-      </section>
-
-      {/* 9. CONTACT US & VOLUNTEER INQUIRY SECTION */}
-      <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="bg-white rounded-2xl p-6 sm:p-10 border border-slate-200 shadow-xs">
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-center">
-            
-            {/* Left Column: Contact Coordinates */}
-            <div className="lg:col-span-5 space-y-6">
-              <div>
-                <span className="text-xs font-bold uppercase tracking-wider text-brand-red bg-red-50 border border-red-200 px-3 py-1 rounded-full">
-                  We're Here For You
-                </span>
-                <h2 className="text-2xl sm:text-3xl font-extrabold text-slate-900 mt-2">
-                  Have Questions or Want to Organize a Camp?
-                </h2>
-                <p className="text-xs sm:text-sm text-slate-500 mt-2 leading-relaxed">
-                  Reach out to the Blood Hero volunteer coordination team. Whether you need immediate transfusion guidance, want to register as an institutional partner, or host a corporate blood drive, we are ready to assist.
-                </p>
-              </div>
-
-              <div className="space-y-3.5 pt-2">
-                <div className="flex items-center gap-3.5 p-3.5 rounded-xl bg-slate-50 border border-slate-200">
-                  <div className="w-10 h-10 rounded-lg bg-brand-red text-white flex items-center justify-center shrink-0 shadow-xs">
-                    <PhoneCall className="w-5 h-5" />
-                  </div>
-                  <div>
-                    <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">
-                      Emergency Hotline (24/7)
-                    </span>
-                    <span className="text-sm font-extrabold text-slate-900">
-                      +91 94440 12345 / 1800-HERO
-                    </span>
-                  </div>
-                </div>
-
-                <div className="flex items-center gap-3.5 p-3.5 rounded-xl bg-slate-50 border border-slate-200">
-                  <div className="w-10 h-10 rounded-lg bg-slate-900 text-white flex items-center justify-center shrink-0 shadow-xs">
-                    <Mail className="w-5 h-5" />
-                  </div>
-                  <div>
-                    <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">
-                      Official Support Email
-                    </span>
-                    <span className="text-sm font-extrabold text-slate-900">
-                      support@bloodhero.org
-                    </span>
-                  </div>
-                </div>
-
-                <div className="flex items-center gap-3.5 p-3.5 rounded-xl bg-slate-50 border border-slate-200">
-                  <div className="w-10 h-10 rounded-lg bg-red-600 text-white flex items-center justify-center shrink-0 shadow-xs">
-                    <MapPin className="w-5 h-5" />
-                  </div>
-                  <div>
-                    <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">
-                      Coordination Headquarters
-                    </span>
-                    <span className="text-sm font-extrabold text-slate-900">
-                      Central Healthcare Hub, Anna Salai, Chennai, India
-                    </span>
-                  </div>
-                </div>
-              </div>
+      <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-8 sm:pt-12">
+        <div className="grid gap-8 lg:grid-cols-[0.8fr_1.2fr] rounded-[2rem] border border-slate-200 bg-white p-6 sm:p-9 lg:p-10 shadow-sm">
+          <div className="flex flex-col justify-between gap-8">
+            <div>
+              <span className="inline-flex items-center gap-2 text-[10px] font-bold uppercase tracking-[0.16em] text-brand-red"><Mail className="w-3.5 h-3.5" /> Get in touch</span>
+              <h2 className="mt-3 text-3xl font-extrabold tracking-tight text-slate-900">We’re here to help.</h2>
+              <p className="mt-3 text-sm leading-7 text-slate-600">Send a question or share feedback with the Blood Hero team.</p>
             </div>
-
-            {/* Right Column: Interactive Contact Form */}
-            <div className="lg:col-span-7 bg-slate-50 p-6 sm:p-8 rounded-2xl border border-slate-200">
-              <h3 className="font-bold text-lg text-slate-900 mb-1">
-                Send Us a Direct Message
-              </h3>
-              <p className="text-xs text-slate-500 mb-6">
-                Our support desk usually responds within 15 to 30 minutes.
-              </p>
-
-              <form onSubmit={handleContactSubmit} className="space-y-4">
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  <div>
-                    <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
-                      Your Full Name *
-                    </label>
-                    <input
-                      type="text"
-                      required
-                      placeholder="e.g. Rahul Sharma"
-                      value={contactForm.name}
-                      onChange={(e) => setContactForm({ ...contactForm, name: e.target.value })}
-                      className="w-full px-4 py-2.5 rounded-xl border border-slate-200 bg-white text-slate-900 text-xs focus:border-brand-red focus:ring-1 focus:ring-brand-red outline-none"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
-                      Email Address *
-                    </label>
-                    <input
-                      type="email"
-                      required
-                      placeholder="e.g. rahul@example.com"
-                      value={contactForm.email}
-                      onChange={(e) => setContactForm({ ...contactForm, email: e.target.value })}
-                      className="w-full px-4 py-2.5 rounded-xl border border-slate-200 bg-white text-slate-900 text-xs focus:border-brand-red focus:ring-1 focus:ring-brand-red outline-none"
-                    />
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  <div>
-                    <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
-                      Phone Number (Optional)
-                    </label>
-                    <input
-                      type="tel"
-                      placeholder="e.g. +91 98401 23456"
-                      value={contactForm.phone}
-                      onChange={(e) => setContactForm({ ...contactForm, phone: e.target.value })}
-                      className="w-full px-4 py-2.5 rounded-xl border border-slate-200 bg-white text-slate-900 text-xs focus:border-brand-red focus:ring-1 focus:ring-brand-red outline-none"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
-                      Subject
-                    </label>
-                    <input
-                      type="text"
-                      placeholder="e.g. Blood Camp Inquiry / Hospital Support"
-                      value={contactForm.subject}
-                      onChange={(e) => setContactForm({ ...contactForm, subject: e.target.value })}
-                      className="w-full px-4 py-2.5 rounded-xl border border-slate-200 bg-white text-slate-900 text-xs focus:border-brand-red focus:ring-1 focus:ring-brand-red outline-none"
-                    />
-                  </div>
-                </div>
-
-                <div>
-                  <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
-                    Your Message *
-                  </label>
-                  <textarea
-                    required
-                    rows={4}
-                    placeholder="How can we assist you today? Please provide any relevant details..."
-                    value={contactForm.message}
-                    onChange={(e) => setContactForm({ ...contactForm, message: e.target.value })}
-                    className="w-full px-4 py-2.5 rounded-xl border border-slate-200 bg-white text-slate-900 text-xs focus:border-brand-red focus:ring-1 focus:ring-brand-red outline-none"
-                  />
-                </div>
-
-                <div className="pt-2">
-                  <button
-                    type="submit"
-                    disabled={submittingContact}
-                    className="w-full sm:w-auto px-7 py-3 rounded-xl bg-brand-red text-white text-xs font-bold hover:bg-red-700 transition-all shadow-xs flex items-center justify-center gap-2 disabled:opacity-50"
-                  >
-                    <Send className="w-3.5 h-3.5" />
-                    <span>{submittingContact ? 'Sending Message...' : 'Send Message'}</span>
-                  </button>
-                </div>
-              </form>
+            <div className="rounded-2xl bg-slate-50 p-4">
+              <p className="text-xs font-bold text-slate-800">Need blood immediately?</p>
+              <p className="mt-1 text-xs leading-5 text-slate-500">Contact the hospital blood bank directly while your request is being coordinated.</p>
+              <Link to="/requests/create" className="mt-3 inline-flex items-center gap-1.5 text-xs font-bold text-brand-red">Create a request <ArrowRight className="w-3.5 h-3.5" /></Link>
             </div>
-
           </div>
+
+          <form onSubmit={handleContactSubmit} className="grid gap-4 sm:grid-cols-2">
+            <label className="text-xs font-bold text-slate-700">Name<input required maxLength={100} value={contactForm.name} onChange={(event) => setContactForm({ ...contactForm, name: event.target.value })} className="mt-2 w-full rounded-xl border border-slate-200 bg-white px-3.5 py-3 text-sm font-normal text-slate-900 outline-none" placeholder="Your name" /></label>
+            <label className="text-xs font-bold text-slate-700">Email<input required type="email" maxLength={254} value={contactForm.email} onChange={(event) => setContactForm({ ...contactForm, email: event.target.value })} className="mt-2 w-full rounded-xl border border-slate-200 bg-white px-3.5 py-3 text-sm font-normal text-slate-900 outline-none" placeholder="you@example.com" /></label>
+            <label className="text-xs font-bold text-slate-700">Phone <span className="font-normal text-slate-400">(optional)</span><input type="tel" maxLength={30} value={contactForm.phone} onChange={(event) => setContactForm({ ...contactForm, phone: event.target.value })} className="mt-2 w-full rounded-xl border border-slate-200 bg-white px-3.5 py-3 text-sm font-normal text-slate-900 outline-none" placeholder="Phone number" /></label>
+            <label className="text-xs font-bold text-slate-700">Subject<input required maxLength={120} value={contactForm.subject} onChange={(event) => setContactForm({ ...contactForm, subject: event.target.value })} className="mt-2 w-full rounded-xl border border-slate-200 bg-white px-3.5 py-3 text-sm font-normal text-slate-900 outline-none" placeholder="How can we help?" /></label>
+            <label className="text-xs font-bold text-slate-700 sm:col-span-2">Message<textarea required maxLength={3000} rows={4} value={contactForm.message} onChange={(event) => setContactForm({ ...contactForm, message: event.target.value })} className="mt-2 w-full resize-y rounded-xl border border-slate-200 bg-white px-3.5 py-3 text-sm font-normal text-slate-900 outline-none" placeholder="Write your message…" /></label>
+            <div className="sm:col-span-2 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <span className="text-[11px] text-slate-400">Please don’t include private medical records.</span>
+              <button disabled={submittingContact} type="submit" className="inline-flex items-center justify-center gap-2 rounded-xl bg-brand-red px-5 py-3 text-xs font-bold text-white transition hover:bg-red-800 disabled:opacity-50">
+                {submittingContact ? 'Sending…' : 'Send message'} <Send className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          </form>
         </div>
       </section>
 
-      {/* 10. EMERGENCY CALLOUT BANNER */}
-      <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="bg-red-50/70 rounded-2xl p-6 sm:p-8 border border-red-200 flex flex-col md:flex-row items-center justify-between gap-6 text-center md:text-left">
-          <div>
-            <h3 className="text-xl sm:text-2xl font-extrabold text-slate-900">
-              Do You Need Blood Right Now?
-            </h3>
-            <p className="text-xs sm:text-sm text-slate-600 mt-1 max-w-xl">
-              Post an emergency blood request immediately. Our matching engine will notify eligible donors in your city.
-            </p>
-          </div>
-
-          <div className="flex flex-col sm:flex-row items-center gap-3 w-full sm:w-auto">
-            <Link
-              to="/requests/create"
-              className="w-full sm:w-auto px-6 py-3.5 rounded-xl bg-brand-red text-white text-xs font-bold hover:bg-red-700 transition-all shadow-xs text-center"
-            >
-              Post Emergency Request
-            </Link>
-            <a
-              href="tel:+919444012345"
-              className="w-full sm:w-auto px-6 py-3.5 rounded-xl bg-white text-slate-800 border border-slate-300 text-xs font-bold hover:bg-slate-50 transition-all flex items-center justify-center gap-2 shadow-xs"
-            >
-              <PhoneCall className="w-3.5 h-3.5 text-brand-red" />
-              <span>Call 24/7 Helpline</span>
-            </a>
-          </div>
+      <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-4">
+        <div className="rounded-2xl border border-slate-200 bg-white/70 px-5 py-4 flex flex-col sm:flex-row gap-3 sm:items-center justify-between">
+          <p className="text-xs leading-5 text-slate-500">Blood Hero is a voluntary coordination platform. Always follow your hospital’s instructions and verify compatibility before transfusion.</p>
+          {isLoggedIn && <Link to="/dashboard" className="shrink-0 inline-flex items-center gap-2 text-xs font-bold text-brand-red">Open your dashboard <ArrowRight className="w-3.5 h-3.5" /></Link>}
         </div>
       </section>
-
     </div>
   );
 }

@@ -60,7 +60,7 @@ export default function App() {
             <Navbar />
 
             {/* Main Application Routes */}
-            <main className="flex-1 pb-24 md:pb-0">
+            <main className="site-main flex-1 pb-24 md:pb-0">
               <Routes>
                 {/* Public Routes */}
                 <Route path="/" element={<Home />} />

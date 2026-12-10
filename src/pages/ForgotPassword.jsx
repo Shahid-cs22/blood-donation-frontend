@@ -43,7 +43,11 @@ export default function ForgotPassword() {
         });
       }
     } catch (err) {
-      const errMsg = err.response?.data?.message || 'Failed to request password reset code.';
+      const errMsg = err.response?.data?.message || (err.response
+        ? `The password reset service returned an error (HTTP ${err.response.status}). Please try again later.`
+        : err.request
+          ? 'Could not reach the password reset service. Check your connection and try again.'
+          : 'Failed to request password reset code.');
       toast.error(errMsg);
       setDeliveryError(errMsg);
     } finally {
@@ -52,8 +56,8 @@ export default function ForgotPassword() {
   };
 
   return (
-    <div className="min-h-screen py-16 px-4 sm:px-6 flex items-center justify-center bg-slate-50">
-      <div className="max-w-md w-full bg-white rounded-2xl p-8 border border-slate-200 shadow-xl space-y-6 text-center">
+    <div className="auth-page min-h-screen py-16 px-4 sm:px-6 flex items-center justify-center">
+      <div className="auth-card max-w-md w-full bg-white rounded-2xl p-8 border border-slate-200 space-y-6 text-center">
         
         <div className="w-16 h-16 rounded-xl bg-red-50 border border-red-200 text-brand-red flex items-center justify-center mx-auto shadow-xs">
           <KeyRound className="w-8 h-8" />
@@ -76,14 +80,16 @@ export default function ForgotPassword() {
 
         <form onSubmit={handleSubmit} className="space-y-4 text-left">
           <div>
-            <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
+            <label htmlFor="forgot-password-email" className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
               Registered Email Address
             </label>
             <div className="relative">
               <Mail className="w-4 h-4 text-slate-400 absolute left-4 top-1/2 -translate-y-1/2" />
               <input
                 type="email"
+                id="forgot-password-email"
                 required
+                autoComplete="email"
                 placeholder="e.g. rahul@example.com"
                 value={email}
                 onChange={(e) => {

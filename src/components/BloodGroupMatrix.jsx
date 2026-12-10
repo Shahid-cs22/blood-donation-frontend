@@ -69,7 +69,7 @@ const BLOOD_GROUPS_DATA = [
 ];
 
 export default function BloodGroupMatrix() {
-  const [selectedGroup, setSelectedGroup] = useState(BLOOD_GROUPS_DATA[6]); // Default O+
+  const [selectedGroup, setSelectedGroup] = useState(() => BLOOD_GROUPS_DATA.find((item) => item.group === 'O+'));
   const navigate = useNavigate();
 
   return (

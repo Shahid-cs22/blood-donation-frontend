@@ -61,21 +61,21 @@ export default function Navbar() {
   const isActive = (path) => location.pathname === path;
 
   return (
-    <header className="sticky top-0 z-50 bg-white/95 backdrop-blur-md border-b border-slate-200/90 shadow-xs transition-colors">
+    <header className="site-header sticky top-0 z-50 border-b backdrop-blur-xl transition-colors">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="flex items-center justify-between h-20">
+        <div className="flex items-center justify-between h-[4.5rem] sm:h-[5rem]">
           
           {/* Logo */}
           <Link to="/" className="flex items-center gap-2.5 sm:gap-3 group">
-            <div className="w-10 h-10 sm:w-12 sm:h-12 rounded-2xl bg-gradient-to-tr from-slate-900 to-brand-red flex items-center justify-center shadow-md shadow-brand-red/20 group-hover:scale-105 transition-transform shrink-0">
+            <div className="site-logo-mark w-10 h-10 sm:w-11 sm:h-11 flex items-center justify-center text-white group-hover:scale-105 transition-transform shrink-0">
               <Droplet className="w-5 h-5 sm:w-7 sm:h-7 text-white fill-white animate-pulse" />
             </div>
             <div>
-              <span className="text-xl sm:text-2xl font-black tracking-tight text-slate-900">
+              <span className="text-xl sm:text-[1.35rem] font-extrabold tracking-tight text-slate-900">
                 Blood<span className="text-brand-red">Hero</span>
               </span>
-              <span className="hidden sm:block text-[11px] font-semibold text-brand-red tracking-wider uppercase">
-                Save Lives, Spread Smiles
+              <span className="hidden sm:block text-[10px] font-bold text-slate-500 tracking-[0.12em] uppercase">
+                Nagercoil · Kanyakumari
               </span>
             </div>
           </Link>
@@ -88,8 +88,8 @@ export default function Navbar() {
                 to={link.path}
                 className={`px-4 py-2 rounded-full text-sm font-semibold transition-all duration-200 ${
                   isActive(link.path)
-                    ? 'bg-red-50 text-brand-red shadow-xs font-bold'
-                    : 'text-slate-600 hover:text-brand-red hover:bg-slate-100/70'
+                    ? 'bg-brand-dark text-white shadow-sm font-bold'
+                    : 'text-slate-600 hover:text-brand-dark hover:bg-white'
                 }`}
               >
                 {link.name}
@@ -106,7 +106,7 @@ export default function Navbar() {
                 <button
                   onClick={() => setNotificationsOpen(!notificationsOpen)}
                   aria-label="Notifications"
-                  className="relative p-2.5 rounded-full text-slate-600 hover:text-brand-red bg-slate-100 hover:bg-slate-200/80 transition-all border border-slate-200/60"
+                      className="relative p-2.5 rounded-xl text-slate-600 hover:text-brand-red bg-white hover:bg-red-50 transition-all border border-slate-200/80"
                 >
                   <Bell className="w-5 h-5" />
                   {unreadCount > 0 && (
