@@ -79,7 +79,7 @@ Inspired by modern humanist UI and reference mobile designs:
    ```
    For live production deployment (Render backend):
    ```env
-   VITE_API_URL=https://blood-donation-backend-60mr.onrender.com/api
+   VITE_API_URL=https://blood-donation-backend-yfb7.onrender.com/api
    ```
 
 4. **Start Development Server:**
