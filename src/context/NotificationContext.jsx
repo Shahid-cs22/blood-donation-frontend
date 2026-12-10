@@ -34,6 +34,8 @@ export const NotificationProvider = ({ children }) => {
   }, [isLoggedIn]);
 
   const markAsRead = async (id) => {
+    const target = notifications.find((n) => n._id === id);
+    if (!target || target.isRead) return;
     try {
       await notificationService.markAsRead(id);
       setNotifications(prev => prev.map(n => (n._id === id ? { ...n, isRead: true } : n)));

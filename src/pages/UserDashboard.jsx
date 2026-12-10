@@ -35,13 +35,16 @@ import EditDonorModal from '../components/EditDonorModal';
 import { buildCampShareText, getCampShareUrl } from '../utils/shareBloodRequest';
 
 export default function UserDashboard() {
-  const { user, donorProfile, isDonor, updateDonorLocally, logout } = useAuth();
+  const { user, donorProfile, isDonor, updateDonorLocally, refreshUser, logout } = useAuth();
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const activeTab = searchParams.get('tab') || 'overview';
 
   const [loading, setLoading] = useState(true);
+  const [dashboardError, setDashboardError] = useState('');
   const [isEditingDonor, setIsEditingDonor] = useState(false);
+  const [submittingSchedule, setSubmittingSchedule] = useState(false);
+  const [deletingDonor, setDeletingDonor] = useState(false);
   const [donations, setDonations] = useState([]);
   const [myRequests, setMyRequests] = useState([]);
   const [myCamps, setMyCamps] = useState([]);
@@ -50,7 +53,7 @@ export default function UserDashboard() {
   // Schedule Donation Form state
   const [isScheduling, setIsScheduling] = useState(false);
   const [scheduleData, setScheduleData] = useState({
-    bloodGroup: donorProfile?.bloodGroup || 'O+',
+    bloodGroup: donorProfile?.bloodGroup || '',
     donationDate: '',
     donationLocation: user?.location?.city || '',
     hospitalName: '',
@@ -60,12 +63,13 @@ export default function UserDashboard() {
 
   const loadDashboardData = async () => {
     setLoading(true);
+    setDashboardError('');
     try {
       const [donRes, reqRes, campRes, contactRes] = await Promise.all([
-        donationService.getMyDonations().catch(() => ({ donations: [] })),
-        bloodRequestService.getMyRequests().catch(() => ({ requests: [] })),
-        campService.getMyCampRegistrations().catch(() => ({ registrations: [] })),
-        contactRequestService.getMyContactRequests().catch(() => ({ incoming: [], outgoing: [] }))
+        donationService.getMyDonations(),
+        bloodRequestService.getMyRequests(),
+        campService.getMyCampRegistrations(),
+        contactRequestService.getMyContactRequests()
       ]);
 
       if (donRes.success) setDonations(donRes.donations || []);
@@ -74,6 +78,7 @@ export default function UserDashboard() {
       if (contactRes.success) setContactRequests(contactRes);
     } catch (err) {
       console.error('Dashboard load error:', err);
+      setDashboardError(err.response?.data?.message || 'Unable to load parts of your dashboard right now.');
     } finally {
       setLoading(false);
     }
@@ -123,15 +128,105 @@ export default function UserDashboard() {
   // Schedule new donation
   const handleScheduleSubmit = async (e) => {
     e.preventDefault();
+    if (submittingSchedule) return;
+    if (!scheduleData.bloodGroup) {
+      toast.error('Please select your blood group.');
+      return;
+    }
+
+    setSubmittingSchedule(true);
     try {
+      const hadDonorProfile = Boolean(donorProfile);
       const res = await donationService.createDonation(scheduleData);
       if (res.success) {
         toast.success('Donation appointment scheduled!');
         setIsScheduling(false);
+        setScheduleData({
+          bloodGroup: donorProfile?.bloodGroup || scheduleData.bloodGroup,
+          donationDate: '',
+          donationLocation: user?.location?.city || '',
+          hospitalName: '',
+          donationType: 'Whole Blood',
+          notes: ''
+        });
+        if (!hadDonorProfile) {
+          await refreshUser();
+        }
         loadDashboardData();
       }
     } catch (err) {
       toast.error(err.response?.data?.message || 'Could not schedule donation.');
+    } finally {
+      setSubmittingSchedule(false);
+    }
+  };
+
+  const handleCancelDonation = async (id) => {
+    if (!window.confirm('Cancel this scheduled donation appointment?')) return;
+    try {
+      const res = await donationService.cancelMyDonation(id);
+      if (res.success) {
+        toast.success(res.message || 'Donation cancelled.');
+        loadDashboardData();
+      }
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Could not cancel donation.');
+    }
+  };
+
+  const handleUpdateMyRequestStatus = async (id, status) => {
+    try {
+      const res = await bloodRequestService.updateRequestStatus(id, status);
+      if (res.success) {
+        toast.success(res.message || `Request updated to ${status}.`);
+        loadDashboardData();
+      }
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Could not update request status.');
+    }
+  };
+
+  const handleCancelMyRequest = async (id) => {
+    if (!window.confirm('Cancel this blood request?')) return;
+    try {
+      const res = await bloodRequestService.cancelMyRequest(id);
+      if (res.success) {
+        toast.success(res.message || 'Blood request cancelled.');
+        loadDashboardData();
+      }
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Could not cancel blood request.');
+    }
+  };
+
+  const handleCancelCampRegistration = async (campId) => {
+    if (!window.confirm('Cancel your registration for this camp?')) return;
+    try {
+      const res = await campService.cancelCampRegistration(campId);
+      if (res.success) {
+        toast.success(res.message || 'Camp registration cancelled.');
+        loadDashboardData();
+      }
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Could not cancel registration.');
+    }
+  };
+
+  const handleDeleteDonorProfile = async () => {
+    if (!window.confirm('Remove your donor profile from the public directory? Your past donation records stay preserved.')) {
+      return;
+    }
+    setDeletingDonor(true);
+    try {
+      const res = await donorService.deleteMyDonorProfile();
+      if (res.success) {
+        toast.success(res.message || 'Donor profile removed.');
+        updateDonorLocally(null);
+      }
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Could not remove donor profile.');
+    } finally {
+      setDeletingDonor(false);
     }
   };
 
@@ -307,7 +402,22 @@ export default function UserDashboard() {
 
         {/* Right Tab Content */}
         <div className="lg:col-span-9 space-y-6">
-          
+          {loading && (
+            <div className="bg-white border border-slate-200 rounded-2xl px-4 py-3 text-xs font-semibold text-slate-500 flex items-center gap-2">
+              <span className="inline-block w-3.5 h-3.5 border-2 border-brand-red border-t-transparent rounded-full animate-spin" />
+              <span>Loading your dashboard...</span>
+            </div>
+          )}
+
+          {dashboardError && (
+            <div className="bg-rose-50 border border-rose-200 text-rose-900 rounded-2xl px-4 py-3 text-xs font-semibold flex items-center justify-between gap-2">
+              <span>{dashboardError}</span>
+              <button type="button" onClick={loadDashboardData} className="underline font-bold">
+                Retry
+              </button>
+            </div>
+          )}
+
           {/* TAB 1: OVERVIEW */}
           {activeTab === 'overview' && (
             <div className="space-y-6 animate-in fade-in">
@@ -487,7 +597,7 @@ export default function UserDashboard() {
                 </div>
 
                 {isDonor && (
-                  <div className="flex items-center gap-2">
+                  <div className="flex items-center gap-2 flex-wrap justify-end">
                     <button
                       type="button"
                       onClick={() => setIsEditingDonor(true)}
@@ -505,6 +615,14 @@ export default function UserDashboard() {
                       }`}
                     >
                       {donorProfile?.isAvailable ? '🟢 Available' : 'Paused'}
+                    </button>
+                    <button
+                      type="button"
+                      disabled={deletingDonor}
+                      onClick={handleDeleteDonorProfile}
+                      className="px-3.5 py-2 rounded-xl border border-rose-200 bg-rose-50 text-rose-700 hover:bg-rose-100 text-xs font-bold transition-all disabled:opacity-50"
+                    >
+                      {deletingDonor ? 'Removing...' : 'Deactivate'}
                     </button>
                   </div>
                 )}
@@ -623,7 +741,25 @@ export default function UserDashboard() {
                     Schedule Blood Donation Appointment
                   </h4>
 
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                    <div>
+                      <label className="block text-xs font-bold text-slate-700 uppercase mb-1">
+                        Blood Group *
+                      </label>
+                      <select
+                        required
+                        disabled={Boolean(donorProfile?.bloodGroup)}
+                        value={scheduleData.bloodGroup}
+                        onChange={(e) => setScheduleData({ ...scheduleData, bloodGroup: e.target.value })}
+                        className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white text-slate-900 text-xs outline-none focus:border-brand-red focus:ring-1 focus:ring-brand-red disabled:bg-slate-100"
+                      >
+                        <option value="">Select blood group</option>
+                        {['A+', 'A-', 'A1+', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-'].map((bg) => (
+                          <option key={bg} value={bg}>{bg}</option>
+                        ))}
+                      </select>
+                    </div>
+
                     <div>
                       <label className="block text-xs font-bold text-slate-700 uppercase mb-1">
                         Donation Date *
@@ -639,12 +775,27 @@ export default function UserDashboard() {
 
                     <div>
                       <label className="block text-xs font-bold text-slate-700 uppercase mb-1">
+                        Donation Type *
+                      </label>
+                      <select
+                        value={scheduleData.donationType}
+                        onChange={(e) => setScheduleData({ ...scheduleData, donationType: e.target.value })}
+                        className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white text-slate-900 text-xs outline-none focus:border-brand-red focus:ring-1 focus:ring-brand-red"
+                      >
+                        <option value="Whole Blood">Whole Blood</option>
+                        <option value="Platelets">Platelets</option>
+                        <option value="Plasma">Plasma</option>
+                      </select>
+                    </div>
+
+                    <div>
+                      <label className="block text-xs font-bold text-slate-700 uppercase mb-1">
                         Hospital / Center *
                       </label>
                       <input
                         type="text"
                         required
-                        placeholder="e.g. Apollo Blood Bank"
+                        placeholder="e.g. KIMS Hospital Blood Bank"
                         value={scheduleData.hospitalName}
                         onChange={(e) => setScheduleData({ ...scheduleData, hospitalName: e.target.value })}
                         className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white text-slate-900 text-xs outline-none focus:border-brand-red focus:ring-1 focus:ring-brand-red"
@@ -658,9 +809,22 @@ export default function UserDashboard() {
                       <input
                         type="text"
                         required
-                        placeholder="e.g. Chennai"
+                        placeholder="e.g. Nagercoil"
                         value={scheduleData.donationLocation}
                         onChange={(e) => setScheduleData({ ...scheduleData, donationLocation: e.target.value })}
+                        className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white text-slate-900 text-xs outline-none focus:border-brand-red focus:ring-1 focus:ring-brand-red"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="block text-xs font-bold text-slate-700 uppercase mb-1">
+                        Notes (Optional)
+                      </label>
+                      <input
+                        type="text"
+                        placeholder="Preferred slot or notes"
+                        value={scheduleData.notes}
+                        onChange={(e) => setScheduleData({ ...scheduleData, notes: e.target.value })}
                         className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white text-slate-900 text-xs outline-none focus:border-brand-red focus:ring-1 focus:ring-brand-red"
                       />
                     </div>
@@ -676,9 +840,10 @@ export default function UserDashboard() {
                     </button>
                     <button
                       type="submit"
-                      className="px-6 py-2 rounded-xl bg-brand-red text-white text-xs font-bold hover:bg-red-700 transition-all shadow-xs"
+                      disabled={submittingSchedule}
+                      className="px-6 py-2 rounded-xl bg-brand-red text-white text-xs font-bold hover:bg-red-700 transition-all shadow-xs disabled:opacity-50"
                     >
-                      Confirm Appointment
+                      {submittingSchedule ? 'Scheduling...' : 'Confirm Appointment'}
                     </button>
                   </div>
                 </form>
@@ -716,16 +881,25 @@ export default function UserDashboard() {
                         )}
                       </div>
 
-                      <div className="flex items-center gap-3 self-end sm:self-center">
+                      <div className="flex items-center gap-2 self-end sm:self-center">
                         <span className={`px-3 py-1 rounded-full text-xs font-bold ${
                           d.status === 'Completed'
                             ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
-                            : d.status === 'Scheduled'
+                            : d.status === 'Scheduled' || d.status === 'Confirmed'
                             ? 'bg-amber-50 text-amber-700 border border-amber-200'
                             : 'bg-slate-100 text-slate-700 border border-slate-200'
                         }`}>
                           {d.status}
                         </span>
+                        {(d.status === 'Scheduled' || d.status === 'Confirmed') && (
+                          <button
+                            type="button"
+                            onClick={() => handleCancelDonation(d._id)}
+                            className="px-2.5 py-1 rounded-lg border border-rose-200 bg-rose-50 text-rose-700 hover:bg-rose-100 text-[11px] font-bold"
+                          >
+                            Cancel
+                          </button>
+                        )}
                       </div>
                     </div>
                   ))}
@@ -790,12 +964,12 @@ export default function UserDashboard() {
                         </span>
                       </div>
 
-                      {/* Matched Donors Pill Counter & Share */}
+                      {/* Matched Donors Pill Counter & Actions */}
                       <div className="p-3 bg-slate-50 border border-slate-200 rounded-xl flex items-center justify-between gap-3 flex-wrap text-xs">
                         <span className="font-bold text-slate-700">
                           Matched Donors: {req.matchedDonors?.length || 0}
                         </span>
-                        <div className="flex items-center gap-3">
+                        <div className="flex items-center gap-2 flex-wrap">
                           <ShareRequestButton request={req} variant="compact" />
                           <Link
                             to={`/donors?bloodGroup=${encodeURIComponent(req.bloodGroup)}`}
@@ -803,6 +977,24 @@ export default function UserDashboard() {
                           >
                             Find More Matching Donors →
                           </Link>
+                          {['Approved', 'Donor Found', 'In Progress'].includes(req.status) && (
+                            <button
+                              type="button"
+                              onClick={() => handleUpdateMyRequestStatus(req._id, 'Fulfilled')}
+                              className="px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-800 border border-emerald-200 font-bold text-[11px] hover:bg-emerald-100"
+                            >
+                              Mark Fulfilled
+                            </button>
+                          )}
+                          {['Pending', 'Approved', 'Donor Found', 'In Progress'].includes(req.status) && (
+                            <button
+                              type="button"
+                              onClick={() => handleCancelMyRequest(req._id)}
+                              className="px-2.5 py-1 rounded-lg bg-rose-50 text-rose-700 border border-rose-200 font-bold text-[11px] hover:bg-rose-100"
+                            >
+                              Cancel
+                            </button>
+                          )}
                         </div>
                       </div>
                     </div>
@@ -987,6 +1179,15 @@ export default function UserDashboard() {
                         <span className="px-3 py-1 rounded-full text-xs font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
                           {reg.status}
                         </span>
+                        {reg.status === 'Registered' && reg.campId?._id && (
+                          <button
+                            type="button"
+                            onClick={() => handleCancelCampRegistration(reg.campId._id)}
+                            className="px-2.5 py-1 rounded-lg border border-rose-200 bg-rose-50 text-rose-700 hover:bg-rose-100 text-[11px] font-bold"
+                          >
+                            Cancel
+                          </button>
+                        )}
                       </div>
                     </div>
                   ))}

@@ -1,5 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { X, Save, Droplet } from 'lucide-react';
+import toast from 'react-hot-toast';
+import { calculateDonorAge } from '../utils/donorAge';
 
 const BLOOD_GROUPS = ['A+', 'A-', 'A1+', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-'];
 
@@ -7,22 +9,6 @@ const toDateInputValue = (value) => {
   if (!value) return '';
   const d = new Date(value);
   return Number.isNaN(d.getTime()) ? '' : d.toISOString().split('T')[0];
-};
-
-const computeAgePreview = (dobString) => {
-  if (!dobString) return null;
-  const birthDate = new Date(dobString);
-  if (Number.isNaN(birthDate.getTime())) return null;
-  const now = new Date();
-  let age = now.getUTCFullYear() - birthDate.getUTCFullYear();
-  const monthDiff = now.getUTCMonth() - birthDate.getUTCMonth();
-  if (
-    monthDiff < 0 ||
-    (monthDiff === 0 && now.getUTCDate() < birthDate.getUTCDate())
-  ) {
-    age -= 1;
-  }
-  return age;
 };
 
 export default function EditDonorModal({
@@ -73,12 +59,25 @@ export default function EditDonorModal({
     }
   }, [isOpen, donor]);
 
+  useEffect(() => {
+    if (!isOpen) return undefined;
+    const onKeyDown = (e) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [isOpen, onClose]);
+
   if (!isOpen || !donor) return null;
 
-  const agePreview = computeAgePreview(formData.dateOfBirth);
+  const agePreview = calculateDonorAge(formData.dateOfBirth);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    if (formData.dateOfBirth && (agePreview === null || agePreview < 18 || agePreview > 65)) {
+      toast.error('Donor age must be between 18 and 65 years.');
+      return;
+    }
     setSaving(true);
     try {
       const payload = {
@@ -107,10 +106,16 @@ export default function EditDonorModal({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-slate-900/40 backdrop-blur-xs">
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-label={isAdminMode ? 'Edit Donor Record' : 'Edit My Donor Profile'}
+      className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-slate-900/40 backdrop-blur-xs"
+    >
       <div className="bg-white rounded-2xl max-w-2xl w-full p-5 sm:p-8 shadow-2xl border border-slate-200 relative max-h-[90vh] overflow-y-auto">
         <button
           type="button"
+          aria-label="Close donor modal"
           onClick={onClose}
           className="absolute top-5 right-5 p-2 rounded-full text-slate-400 hover:text-slate-600 hover:bg-slate-100 transition-colors"
         >

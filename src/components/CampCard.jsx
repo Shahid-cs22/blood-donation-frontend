@@ -4,7 +4,10 @@ import ShareMenuButton from './ShareMenuButton';
 import { buildCampShareText, getCampShareUrl } from '../utils/shareBloodRequest';
 
 export default function CampCard({ camp, onRegister, isRegistered, isHighlighted = false }) {
-  const percentFilled = Math.min(100, Math.round((camp.registeredCount / camp.registrationLimit) * 100));
+  const percentFilled =
+    camp.registrationLimit > 0
+      ? Math.min(100, Math.round((camp.registeredCount / camp.registrationLimit) * 100))
+      : 0;
 
   return (
     <div

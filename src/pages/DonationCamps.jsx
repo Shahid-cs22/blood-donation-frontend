@@ -15,11 +15,13 @@ export default function DonationCamps() {
 
   const [camps, setCamps] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [fetchError, setFetchError] = useState('');
   const [cityFilter, setCityFilter] = useState('');
   const [userRegistrations, setUserRegistrations] = useState([]);
 
   const fetchCamps = async () => {
     setLoading(true);
+    setFetchError('');
     try {
       const res = await campService.getCamps({ city: cityFilter || undefined });
       if (res.success) setCamps(res.camps || []);
@@ -30,9 +32,12 @@ export default function DonationCamps() {
           const registeredIds = (myRegs.registrations || []).map(r => r.campId?._id || r.campId);
           setUserRegistrations(registeredIds);
         }
+      } else {
+        setUserRegistrations([]);
       }
     } catch (err) {
       console.error('Error fetching camps:', err);
+      setFetchError(err.response?.data?.message || 'Unable to load donation camps right now.');
     } finally {
       setLoading(false);
     }
@@ -92,30 +97,44 @@ export default function DonationCamps() {
       </div>
 
       {/* Search Filter */}
-      <div className="bg-white rounded-2xl p-5 border border-slate-200 shadow-xs flex flex-col sm:flex-row items-center gap-3">
+      <form
+        onSubmit={handleSearchSubmit}
+        className="bg-white rounded-2xl p-5 border border-slate-200 shadow-xs flex flex-col sm:flex-row items-center gap-3"
+      >
         <div className="relative flex-1 w-full">
           <MapPin className="w-5 h-5 text-slate-400 absolute left-4 top-1/2 -translate-y-1/2" />
           <input
             type="text"
-            placeholder="Filter camps by city (e.g. Chennai, Bangalore, Mumbai)..."
+            placeholder="Filter camps by city (e.g. Nagercoil, Marthandam, Eathamozhi)..."
             value={cityFilter}
             onChange={(e) => setCityFilter(e.target.value)}
             className="w-full pl-12 pr-4 py-3 rounded-xl border border-slate-200 bg-white text-slate-900 text-sm focus:border-brand-red focus:ring-1 focus:ring-brand-red outline-none"
           />
         </div>
         <button
-          onClick={handleSearchSubmit}
+          type="submit"
           className="w-full sm:w-auto px-7 py-3 rounded-xl bg-brand-red text-white text-xs font-bold hover:bg-red-700 transition-all shadow-xs"
         >
           Find Camps
         </button>
-      </div>
+      </form>
+
+      {fetchError && (
+        <div className="bg-rose-50 border border-rose-200 text-rose-900 rounded-2xl px-5 py-3 text-xs font-semibold flex items-center justify-between gap-2">
+          <span>{fetchError}</span>
+          <button type="button" onClick={fetchCamps} className="underline font-bold">
+            Retry
+          </button>
+        </div>
+      )}
 
       {/* Shared Camp Banner */}
       {sharedCampId && (
         <div className="bg-red-50 border border-red-200 rounded-2xl px-5 py-3 flex items-center justify-between gap-3 text-xs">
           <span className="font-semibold text-slate-800">
-            Showing shared donation camp
+            {displayedCamps.length > 0
+              ? 'Showing shared donation camp'
+              : 'Shared donation camp could not be found in active drives — showing all upcoming camps.'}
           </span>
           <button
             type="button"

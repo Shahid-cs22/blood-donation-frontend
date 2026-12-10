@@ -5,6 +5,7 @@ import toast from 'react-hot-toast';
 import confetti from 'canvas-confetti';
 import { donorService } from '../services/donorService';
 import { useAuth } from '../context/AuthContext';
+import { calculateDonorAge } from '../utils/donorAge';
 
 export default function DonorRegistration() {
   const { user, isDonor, donorProfile, updateDonorLocally } = useAuth();
@@ -61,6 +62,12 @@ export default function DonorRegistration() {
       return;
     }
 
+    const age = calculateDonorAge(formData.dateOfBirth);
+    if (age === null || age < 18 || age > 65) {
+      toast.error('Blood donors must be between 18 and 65 years old.');
+      return;
+    }
+
     setLoading(true);
     try {
       const res = await donorService.createDonor(formData);
@@ -103,7 +110,7 @@ export default function DonorRegistration() {
           <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-2">
             Select Your Blood Group *
           </label>
-          <div className="grid grid-cols-4 sm:grid-cols-8 gap-2">
+          <div className="grid grid-cols-3 sm:grid-cols-5 lg:grid-cols-9 gap-2">
             {bloodGroups.map((bg) => {
               const isSelected = formData.bloodGroup === bg;
               return (
@@ -164,7 +171,7 @@ export default function DonorRegistration() {
             <input
               type="text"
               required
-              placeholder="e.g. Chennai"
+              placeholder="e.g. Kanyakumari"
               value={formData.district}
               onChange={(e) => setFormData({ ...formData, district: e.target.value })}
               className="w-full px-4 py-2.5 rounded-xl border border-slate-200 bg-white text-slate-900 text-sm focus:border-brand-red focus:ring-1 focus:ring-brand-red outline-none"
@@ -178,7 +185,7 @@ export default function DonorRegistration() {
             <input
               type="text"
               required
-              placeholder="e.g. Chennai"
+              placeholder="e.g. Nagercoil"
               value={formData.city}
               onChange={(e) => setFormData({ ...formData, city: e.target.value })}
               className="w-full px-4 py-2.5 rounded-xl border border-slate-200 bg-white text-slate-900 text-sm focus:border-brand-red focus:ring-1 focus:ring-brand-red outline-none"
@@ -225,7 +232,7 @@ export default function DonorRegistration() {
           </label>
           <textarea
             rows={2}
-            placeholder="e.g. Regular whole blood donor. Available on weekends in Central Chennai area."
+            placeholder="e.g. Regular whole blood donor. Available on weekends in Nagercoil area."
             value={formData.bio}
             onChange={(e) => setFormData({ ...formData, bio: e.target.value })}
             className="w-full px-4 py-2.5 rounded-xl border border-slate-200 bg-white text-slate-900 text-sm focus:border-brand-red focus:ring-1 focus:ring-brand-red outline-none"

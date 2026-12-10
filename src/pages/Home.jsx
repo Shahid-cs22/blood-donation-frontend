@@ -51,6 +51,7 @@ export default function Home() {
   const navigate = useNavigate();
   const [urgentRequests, setUrgentRequests] = useState([]);
   const [upcomingCamps, setUpcomingCamps] = useState([]);
+  const [registeredCampIds, setRegisteredCampIds] = useState([]);
   const [feedsLoading, setFeedsLoading] = useState(true);
   const [requestsUnavailable, setRequestsUnavailable] = useState(false);
   const [campsUnavailable, setCampsUnavailable] = useState(false);
@@ -80,6 +81,23 @@ export default function Home() {
     return () => { active = false; };
   }, []);
 
+  useEffect(() => {
+    let active = true;
+    if (!isLoggedIn) {
+      setRegisteredCampIds([]);
+      return undefined;
+    }
+    campService
+      .getMyCampRegistrations()
+      .then((res) => {
+        if (active && res.success) {
+          setRegisteredCampIds((res.registrations || []).map((r) => r.campId?._id || r.campId));
+        }
+      })
+      .catch(() => {});
+    return () => { active = false; };
+  }, [isLoggedIn]);
+
   const handleCampRegister = async (camp) => {
     if (!isLoggedIn) {
       toast.error('Sign in to register for a donation drive.');
@@ -91,6 +109,7 @@ export default function Home() {
       const result = await campService.registerForCamp(camp._id);
       if (result.success) {
         toast.success(`You’re registered for ${camp.campName}.`);
+        setRegisteredCampIds((prev) => (prev.includes(camp._id) ? prev : [...prev, camp._id]));
         const refreshed = await campService.getCamps({ limit: 3 });
         if (refreshed.success) setUpcomingCamps(refreshed.camps || []);
       }
@@ -286,7 +305,14 @@ export default function Home() {
           <div className="rounded-3xl border border-slate-200 bg-white p-8 text-sm text-slate-500">No upcoming drives are listed yet. Check back soon.</div>
         ) : (
           <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-            {upcomingCamps.slice(0, 3).map((camp) => <CampCard key={camp._id} camp={camp} onRegister={handleCampRegister} isRegistered={false} />)}
+            {upcomingCamps.slice(0, 3).map((camp) => (
+              <CampCard
+                key={camp._id}
+                camp={camp}
+                onRegister={handleCampRegister}
+                isRegistered={registeredCampIds.includes(camp._id)}
+              />
+            ))}
           </div>
         )}
       </section>

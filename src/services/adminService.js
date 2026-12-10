@@ -1,48 +1,6 @@
 import api from './api';
-
-export const contactRequestService = {
-  createContactRequest: async (data) => {
-    const response = await api.post('/contact-requests', data);
-    return response.data;
-  },
-
-  getMyContactRequests: async () => {
-    const response = await api.get('/contact-requests/me');
-    return response.data;
-  },
-
-  getAdminContactRequests: async () => {
-    const response = await api.get('/contact-requests/admin');
-    return response.data;
-  },
-
-  respondToContactRequest: async (id, status, donorNotes = '') => {
-    const response = await api.patch(`/contact-requests/${id}/respond`, { status, donorNotes });
-    return response.data;
-  }
-};
-
-export const notificationService = {
-  getMyNotifications: async () => {
-    const response = await api.get('/notifications');
-    return response.data;
-  },
-
-  markAsRead: async (id) => {
-    const response = await api.patch(`/notifications/${id}/read`);
-    return response.data;
-  },
-
-  markAllAsRead: async () => {
-    const response = await api.patch('/notifications/read-all');
-    return response.data;
-  },
-
-  deleteNotification: async (id) => {
-    const response = await api.delete(`/notifications/${id}`);
-    return response.data;
-  }
-};
+export { contactRequestService } from './contactRequestService';
+export { notificationService } from './notificationService';
 
 export const adminService = {
   getDashboardStats: async () => {
@@ -90,12 +48,6 @@ export const adminService = {
     return response.data;
   },
 
-  exportCsvUrl: (type) => {
-    const token = localStorage.getItem('token');
-    const baseUrl = import.meta.env.VITE_API_URL || '/api';
-    return `${baseUrl}/admin/export/${type}?token=${token || ''}`;
-  },
-
   downloadCsv: async (type, filename) => {
     const response = await api.get(`/admin/export/${type}`, { responseType: 'blob' });
     const url = window.URL.createObjectURL(new Blob([response.data], { type: 'text/csv' }));
@@ -108,4 +60,3 @@ export const adminService = {
     window.URL.revokeObjectURL(url);
   }
 };
-

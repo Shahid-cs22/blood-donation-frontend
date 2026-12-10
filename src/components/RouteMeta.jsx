@@ -43,6 +43,18 @@ const ROUTE_META = {
     title: 'Create an Account | Blood Hero',
     description: 'Register on Blood Hero with email OTP verification to donate or request blood.'
   },
+  '/verify-otp': {
+    title: 'Verify Your Email | Blood Hero',
+    description: 'Enter your 6-digit verification code to activate your Blood Hero account.'
+  },
+  '/forgot-password': {
+    title: 'Forgot Password | Blood Hero',
+    description: 'Request a 6-digit password reset code and set a new password securely.'
+  },
+  '/reset-password': {
+    title: 'Reset Password | Blood Hero',
+    description: 'Verify your 6-digit reset code and update your Blood Hero password.'
+  },
   '/dashboard': {
     title: 'My Dashboard | Blood Hero',
     description: 'Manage your donor availability, scheduled donations, and blood requests.'

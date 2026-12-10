@@ -46,9 +46,21 @@ export default function Navbar() {
   }, []);
 
   const handleLogout = async () => {
-    await logout();
     setUserDropdownOpen(false);
+    setMobileMenuOpen(false);
+    setNotificationsOpen(false);
+    await logout();
     navigate('/');
+  };
+
+  const handleNotificationClick = async (notification) => {
+    if (!notification.isRead) {
+      await markAsRead(notification._id);
+    }
+    setNotificationsOpen(false);
+    if (notification.link) {
+      navigate(notification.link);
+    }
   };
 
   const navLinks = [
@@ -140,12 +152,13 @@ export default function Navbar() {
                           No notifications yet
                         </div>
                       ) : (
-                        notifications.slice(0, 5).map((n) => (
-                          <div
+                        notifications.slice(0, 8).map((n) => (
+                          <button
+                            type="button"
                             key={n._id}
-                            onClick={() => markAsRead(n._id)}
-                            className={`py-3 px-2 rounded-xl text-left cursor-pointer transition-colors ${
-                              n.isRead ? 'opacity-70' : 'bg-red-50/50 hover:bg-red-50'
+                            onClick={() => handleNotificationClick(n)}
+                            className={`w-full py-3 px-2 rounded-xl text-left cursor-pointer transition-colors ${
+                              n.isRead ? 'opacity-70 hover:bg-slate-50' : 'bg-red-50/50 hover:bg-red-50'
                             }`}
                           >
                             <div className="flex items-center justify-between mb-1">
@@ -159,7 +172,7 @@ export default function Navbar() {
                             <p className="text-xs text-slate-600 line-clamp-2">
                               {n.message}
                             </p>
-                          </div>
+                          </button>
                         ))
                       )}
                     </div>
@@ -173,6 +186,8 @@ export default function Navbar() {
               <div className="relative" ref={userMenuRef}>
                 <button
                   onClick={() => setUserDropdownOpen(!userDropdownOpen)}
+                  aria-label="User account menu"
+                  aria-expanded={userDropdownOpen}
                   className="flex items-center gap-2 p-1.5 pr-3 rounded-full bg-slate-100 hover:bg-slate-200/80 transition-all border border-slate-200/80"
                 >
                   <div className="w-8 h-8 rounded-full bg-brand-red text-white font-bold flex items-center justify-center text-xs shadow-sm">
@@ -311,6 +326,22 @@ export default function Navbar() {
               >
                 Go to Dashboard
               </Link>
+              {!isDonor && (
+                <Link
+                  to="/donor/register"
+                  onClick={() => setMobileMenuOpen(false)}
+                  className="block px-4 py-3 rounded-2xl text-sm font-semibold text-brand-red hover:bg-red-50/60"
+                >
+                  Register as Donor
+                </Link>
+              )}
+              <Link
+                to="/requests/create"
+                onClick={() => setMobileMenuOpen(false)}
+                className="block px-4 py-3 rounded-2xl text-sm font-semibold text-slate-700 hover:bg-slate-50"
+              >
+                Request Blood
+              </Link>
               {isAdmin && (
                 <Link
                   to="/admin"
@@ -320,6 +351,13 @@ export default function Navbar() {
                   Admin Console
                 </Link>
               )}
+              <button
+                type="button"
+                onClick={handleLogout}
+                className="w-full text-left px-4 py-3 rounded-2xl text-sm font-semibold text-rose-600 hover:bg-rose-50"
+              >
+                Log Out
+              </button>
             </>
           ) : (
             <div className="pt-2 flex flex-col gap-2">

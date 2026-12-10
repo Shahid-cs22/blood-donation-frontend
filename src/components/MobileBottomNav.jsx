@@ -10,6 +10,7 @@ export default function MobileBottomNav() {
   const navItems = [
     { label: 'Home', path: '/', icon: Home },
     { label: 'Donors', path: '/donors', icon: Search },
+    { label: 'Requests', path: '/requests', icon: Heart },
     { label: 'Camps', path: '/camps', icon: MapPin },
     { label: 'Dashboard', path: isLoggedIn ? '/dashboard' : '/login', icon: User }
   ];

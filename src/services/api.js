@@ -3,7 +3,8 @@ import axios from 'axios';
 const api = axios.create({
   baseURL: import.meta.env.VITE_API_URL || '/api',
   headers: {
-    'Content-Type': 'application/json'
+    'Content-Type': 'application/json',
+    'X-Requested-With': 'XMLHttpRequest'
   },
   withCredentials: true
 });
@@ -20,15 +21,16 @@ api.interceptors.request.use(
   (error) => Promise.reject(error)
 );
 
-// Response interceptor to handle common errors
+// Response interceptor to sync expired/revoked sessions across AuthContext and localStorage
 api.interceptors.response.use(
   (response) => response,
   (error) => {
     if (error.response?.status === 401) {
-      // Clear token if invalid or expired
       if (window.location.pathname !== '/login' && window.location.pathname !== '/register') {
         localStorage.removeItem('token');
         localStorage.removeItem('user');
+        localStorage.removeItem('donorProfile');
+        window.dispatchEvent(new CustomEvent('bloodhero:unauthorized'));
       }
     }
     return Promise.reject(error);
@@ -36,4 +38,3 @@ api.interceptors.response.use(
 );
 
 export default api;
-

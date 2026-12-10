@@ -12,6 +12,7 @@ export default function FindDonors() {
 
   const [donors, setDonors] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [fetchError, setFetchError] = useState('');
   const [total, setTotal] = useState(0);
   const [page, setPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
@@ -19,21 +20,27 @@ export default function FindDonors() {
   // Filters
   const [selectedGroup, setSelectedGroup] = useState(initialGroup);
   const [searchLocation, setSearchLocation] = useState('');
+  const [appliedSearch, setAppliedSearch] = useState('');
   const [onlyAvailable, setOnlyAvailable] = useState(true);
 
   // Contact Modal
   const [selectedDonorForContact, setSelectedDonorForContact] = useState(null);
   const [isModalOpen, setIsModalOpen] = useState(false);
 
-  const fetchDonors = async (searchOverride) => {
+  useEffect(() => {
+    const urlGroup = searchParams.get('bloodGroup') || 'All';
+    setSelectedGroup((prev) => (prev === urlGroup ? prev : urlGroup));
+  }, [searchParams]);
+
+  const fetchDonors = async () => {
     setLoading(true);
-    const activeSearch = searchOverride !== undefined ? searchOverride : searchLocation;
+    setFetchError('');
     try {
       const params = {
         page,
         limit: 12,
         bloodGroup: selectedGroup !== 'All' ? selectedGroup : undefined,
-        search: activeSearch || undefined,
+        search: appliedSearch || undefined,
         isAvailable: onlyAvailable ? 'true' : undefined
       };
       const res = await donorService.getDonors(params);
@@ -44,6 +51,7 @@ export default function FindDonors() {
       }
     } catch (err) {
       console.error('Error fetching donors:', err);
+      setFetchError(err.response?.data?.message || 'Unable to load donors right now. Please try again.');
     } finally {
       setLoading(false);
     }
@@ -51,20 +59,27 @@ export default function FindDonors() {
 
   useEffect(() => {
     fetchDonors();
-  }, [selectedGroup, onlyAvailable, page]);
+  }, [selectedGroup, onlyAvailable, page, appliedSearch]);
+
+  const handleSelectBloodGroup = (bg) => {
+    setSelectedGroup(bg);
+    setPage(1);
+    setSearchParams(bg === 'All' ? {} : { bloodGroup: bg });
+  };
 
   const handleSearchSubmit = (e) => {
     e.preventDefault();
     setPage(1);
-    fetchDonors();
+    setAppliedSearch(searchLocation.trim());
   };
 
   const handleResetFilters = () => {
     setSelectedGroup('All');
     setSearchLocation('');
+    setAppliedSearch('');
     setOnlyAvailable(true);
     setPage(1);
-    fetchDonors('');
+    setSearchParams({});
   };
 
   const handleOpenContactModal = (donor) => {
@@ -139,10 +154,7 @@ export default function FindDonors() {
               return (
                 <button
                   key={bg}
-                  onClick={() => {
-                    setSelectedGroup(bg);
-                    setPage(1);
-                  }}
+                  onClick={() => handleSelectBloodGroup(bg)}
                   className={`px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all shrink-0 ${
                     active
                       ? 'bg-brand-red text-white shadow-xs font-bold'
@@ -169,6 +181,15 @@ export default function FindDonors() {
         </div>
 
       </div>
+
+      {fetchError && (
+        <div className="bg-rose-50 border border-rose-200 text-rose-900 rounded-2xl px-5 py-3 text-xs font-semibold flex items-center justify-between gap-2">
+          <span>{fetchError}</span>
+          <button type="button" onClick={fetchDonors} className="underline font-bold">
+            Retry
+          </button>
+        </div>
+      )}
 
       {/* Results Header */}
       <div className="flex items-center justify-between text-xs font-semibold text-slate-500">

@@ -161,21 +161,19 @@ export default function VerifyOtp() {
         )}
 
         <form onSubmit={handleVerify} className="space-y-5">
-          {!initialEmail && (
-            <div className="text-left">
-              <label className="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1.5">
-                Email Address
-              </label>
-              <input
-                type="email"
-                required
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                placeholder="name@example.com"
-                className="w-full px-4 py-2.5 rounded-xl border border-slate-200 bg-white text-slate-900 text-sm outline-none focus:border-brand-red focus:ring-2 focus:ring-brand-red/20 transition-colors"
-              />
-            </div>
-          )}
+          <div className="text-left">
+            <label className="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1.5">
+              Registered Email Address
+            </label>
+            <input
+              type="email"
+              required
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              placeholder="name@example.com"
+              className="w-full px-4 py-2.5 rounded-xl border border-slate-200 bg-white text-slate-900 text-sm outline-none focus:border-brand-red focus:ring-2 focus:ring-brand-red/20 transition-colors"
+            />
+          </div>
 
           <div>
             <label className="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-2 text-left">

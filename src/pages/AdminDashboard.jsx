@@ -20,12 +20,14 @@ import {
   Upload,
   Mail,
   Send,
-  X
+  X,
+  Trash2
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { adminService, contactRequestService } from '../services/adminService';
 import { campService } from '../services/campService';
 import { bloodRequestService } from '../services/bloodRequestService';
+import { donationService } from '../services/donationService';
 import StatCard from '../components/StatCard';
 import EditDonorModal from '../components/EditDonorModal';
 
@@ -41,11 +43,15 @@ export default function AdminDashboard() {
   const [userList, setUserList] = useState([]);
   const [donorList, setDonorList] = useState([]);
   const [requestList, setRequestList] = useState([]);
+  const [donationList, setDonationList] = useState([]);
   const [campList, setCampList] = useState([]);
   const [contactInquiryList, setContactInquiryList] = useState([]);
+  const [tabLoading, setTabLoading] = useState(false);
+  const [tabError, setTabError] = useState('');
 
-  // Camp Creation Modal state
+  // Camp Creation / Edit Modal state
   const [showCampModal, setShowCampModal] = useState(false);
+  const [editingCampId, setEditingCampId] = useState(null);
 
   // Donor JSON Import Modal state
   const [showImportModal, setShowImportModal] = useState(false);
@@ -97,9 +103,11 @@ export default function AdminDashboard() {
   };
 
   const loadTabContent = async () => {
+    setTabLoading(true);
+    setTabError('');
     try {
       if (tab === 'users') {
-        const res = await adminService.getUsers();
+        const res = await adminService.getUsers({ limit: 100 });
         if (res.success) setUserList(res.users || []);
       } else if (tab === 'donors') {
         const res = await adminService.getDonors({ limit: 100 });
@@ -107,8 +115,11 @@ export default function AdminDashboard() {
       } else if (tab === 'requests') {
         const res = await bloodRequestService.getAllRequests({ status: 'All', limit: 100 });
         if (res.success) setRequestList(res.requests || []);
+      } else if (tab === 'donations') {
+        const res = await donationService.getAllDonations({ limit: 100 });
+        if (res.success) setDonationList(res.donations || []);
       } else if (tab === 'camps') {
-        const res = await campService.getCamps({ limit: 50 });
+        const res = await campService.getCamps({ status: 'All', limit: 50 });
         if (res.success) setCampList(res.camps || []);
       } else if (tab === 'contact-requests') {
         const res = await contactRequestService.getAdminContactRequests();
@@ -116,6 +127,9 @@ export default function AdminDashboard() {
       }
     } catch (err) {
       console.error(err);
+      setTabError(err.response?.data?.message || 'Failed to load data for this section.');
+    } finally {
+      setTabLoading(false);
     }
   };
 
@@ -128,6 +142,18 @@ export default function AdminDashboard() {
       loadTabContent();
     }
   }, [tab]);
+
+  useEffect(() => {
+    if (!showCampModal && !showImportModal) return undefined;
+    const onKeyDown = (e) => {
+      if (e.key === 'Escape') {
+        setShowCampModal(false);
+        setShowImportModal(false);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [showCampModal, showImportModal]);
 
   // Toggle user suspension
   const handleToggleSuspend = async (userId) => {
@@ -162,10 +188,73 @@ export default function AdminDashboard() {
       const res = await bloodRequestService.updateRequestStatus(reqId, status);
       if (res.success) {
         toast.success(`Request status updated to ${status}.`);
-        loadTabContent();
+        await Promise.all([loadAdminStats(), loadTabContent()]);
       }
     } catch (err) {
-      toast.error('Failed to update status.');
+      toast.error(err.response?.data?.message || 'Failed to update status.');
+    }
+  };
+
+  // Verify, complete, or cancel scheduled donation (Admin)
+  const handleDonationStatus = async (donationId, status) => {
+    try {
+      const res = await donationService.updateDonationStatus(donationId, status);
+      if (res.success) {
+        toast.success(res.message || `Donation updated to ${status}.`);
+        await Promise.all([loadAdminStats(), loadTabContent()]);
+      }
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Failed to update donation status.');
+    }
+  };
+
+  const resetCampForm = () => {
+    setEditingCampId(null);
+    setCampForm({
+      campName: '',
+      description: '',
+      date: '',
+      startTime: '09:00 AM',
+      endTime: '04:00 PM',
+      venue: '',
+      address: '',
+      city: '',
+      district: '',
+      organizer: '',
+      contactPhone: '',
+      registrationLimit: 100
+    });
+  };
+
+  const handleOpenEditCamp = (camp) => {
+    setEditingCampId(camp._id);
+    setCampForm({
+      campName: camp.campName || '',
+      description: camp.description || '',
+      date: camp.date ? new Date(camp.date).toISOString().split('T')[0] : '',
+      startTime: camp.startTime || '09:00 AM',
+      endTime: camp.endTime || '04:00 PM',
+      venue: camp.venue || '',
+      address: camp.address || '',
+      city: camp.city || '',
+      district: camp.district || '',
+      organizer: camp.organizer || '',
+      contactPhone: camp.contactPhone || '',
+      registrationLimit: camp.registrationLimit || 100
+    });
+    setShowCampModal(true);
+  };
+
+  const handleDeleteCamp = async (campId) => {
+    if (!window.confirm('Remove this donation camp and its registrations?')) return;
+    try {
+      const res = await campService.deleteCamp(campId);
+      if (res.success) {
+        toast.success(res.message || 'Camp deleted.');
+        await Promise.all([loadAdminStats(), loadTabContent()]);
+      }
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Failed to delete camp.');
     }
   };
 
@@ -261,36 +350,26 @@ export default function AdminDashboard() {
     }
   };
 
-  // Create Camp
+  // Create / Update Camp
   const handleCreateCamp = async (e) => {
     e.preventDefault();
+    const payload = {
+      ...campForm,
+      district: campForm.district.trim() || campForm.city.trim(),
+      registrationLimit: parseInt(campForm.registrationLimit, 10) || 100
+    };
     try {
-      const res = await campService.createCamp({
-        ...campForm,
-        district: campForm.district.trim() || campForm.city.trim(),
-        registrationLimit: parseInt(campForm.registrationLimit, 10) || 100
-      });
+      const res = editingCampId
+        ? await campService.updateCamp(editingCampId, payload)
+        : await campService.createCamp(payload);
       if (res.success) {
-        toast.success('Donation camp created successfully!');
+        toast.success(editingCampId ? 'Donation camp updated successfully!' : 'Donation camp created successfully!');
         setShowCampModal(false);
-        setCampForm({
-          campName: '',
-          description: '',
-          date: '',
-          startTime: '09:00 AM',
-          endTime: '04:00 PM',
-          venue: '',
-          address: '',
-          city: '',
-          district: '',
-          organizer: '',
-          contactPhone: '',
-          registrationLimit: 100
-        });
+        resetCampForm();
         await Promise.all([loadAdminStats(), loadTabContent()]);
       }
     } catch (err) {
-      toast.error(err.response?.data?.message || 'Failed to create camp.');
+      toast.error(err.response?.data?.message || 'Failed to save camp.');
     }
   };
 
@@ -299,6 +378,7 @@ export default function AdminDashboard() {
     { id: 'users', label: 'User Management', icon: Users },
     { id: 'donors', label: 'Donor Records', icon: Heart },
     { id: 'requests', label: 'Blood Requests', icon: AlertCircle },
+    { id: 'donations', label: 'Donations', icon: Droplet },
     { id: 'contact-requests', label: 'Contact Inquiries', icon: Phone },
     { id: 'camps', label: 'Donation Camps', icon: Calendar }
   ];
@@ -373,6 +453,22 @@ export default function AdminDashboard() {
           );
         })}
       </div>
+
+      {(loading || tabLoading) && (
+        <div className="bg-white border border-slate-200 rounded-2xl px-4 py-3 text-xs font-semibold text-slate-500 flex items-center gap-2">
+          <span className="inline-block w-3.5 h-3.5 border-2 border-brand-red border-t-transparent rounded-full animate-spin" />
+          <span>Loading live console data...</span>
+        </div>
+      )}
+
+      {tabError && (
+        <div className="bg-rose-50 border border-rose-200 text-rose-900 rounded-2xl px-4 py-3 text-xs font-semibold flex items-center justify-between gap-2">
+          <span>{tabError}</span>
+          <button type="button" onClick={loadTabContent} className="underline font-bold">
+            Retry
+          </button>
+        </div>
+      )}
 
       {/* TAB CONTENT */}
 
@@ -709,6 +805,95 @@ export default function AdminDashboard() {
         </div>
       )}
 
+      {/* 4b. DONATIONS MANAGEMENT */}
+      {tab === 'donations' && (
+        <div className="bg-white rounded-2xl p-6 border border-slate-200 shadow-xs space-y-4 animate-in fade-in">
+          <div className="flex items-center justify-between pb-3 border-b border-slate-100">
+            <div>
+              <h3 className="text-lg font-bold text-slate-900">
+                Manage Donations & Certificates ({donationList.length})
+              </h3>
+              <p className="text-xs text-slate-500">
+                Verify completed donations to issue certificates and update donor contribution totals.
+              </p>
+            </div>
+          </div>
+
+          {donationList.length === 0 ? (
+            <div className="p-8 text-center text-xs text-slate-400">
+              No donation records found yet.
+            </div>
+          ) : (
+            <div className="overflow-x-auto -mx-6 px-6 sm:mx-0 sm:px-0">
+              <table className="w-full text-xs text-left min-w-[720px]">
+                <thead className="bg-slate-50 text-slate-500 uppercase font-bold text-[10px] border-b border-slate-100">
+                  <tr>
+                    <th className="p-3">Donation ID</th>
+                    <th className="p-3">Donor</th>
+                    <th className="p-3">Blood Group</th>
+                    <th className="p-3">Date & Center</th>
+                    <th className="p-3">Status</th>
+                    <th className="p-3">Certificate</th>
+                    <th className="p-3 text-right">Actions</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {donationList.map((dn) => (
+                    <tr key={dn._id} className="hover:bg-slate-50">
+                      <td className="p-3 font-mono font-bold text-slate-700">{dn.donationId}</td>
+                      <td className="p-3 font-bold text-slate-900">{dn.donorName}</td>
+                      <td className="p-3">
+                        <span className="px-2 py-0.5 rounded bg-red-50 text-brand-red font-bold border border-red-200">
+                          {dn.bloodGroup} ({dn.units}U)
+                        </span>
+                      </td>
+                      <td className="p-3 text-slate-500">
+                        <div>{new Date(dn.donationDate).toLocaleDateString()}</div>
+                        <div className="text-[11px]">{dn.hospitalName}, {dn.donationLocation}</div>
+                      </td>
+                      <td className="p-3">
+                        <span className={`px-2 py-0.5 rounded-full font-bold text-[10px] ${
+                          dn.status === 'Completed'
+                            ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                            : dn.status === 'Scheduled' || dn.status === 'Confirmed'
+                            ? 'bg-amber-50 text-amber-700 border border-amber-200'
+                            : 'bg-slate-100 text-slate-600 border border-slate-200'
+                        }`}>
+                          {dn.status}
+                        </span>
+                      </td>
+                      <td className="p-3 font-mono text-[11px] text-slate-600">
+                        {dn.certificateNumber || 'Pending'}
+                      </td>
+                      <td className="p-3 text-right space-x-1.5">
+                        {dn.status !== 'Completed' && dn.status !== 'Cancelled' && (
+                          <>
+                            <button
+                              type="button"
+                              onClick={() => handleDonationStatus(dn._id, 'Completed')}
+                              className="px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-800 border border-emerald-200 font-bold text-[11px] hover:bg-emerald-100"
+                            >
+                              Verify & Issue Cert
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleDonationStatus(dn._id, 'Cancelled')}
+                              className="px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700 border border-slate-200 font-bold text-[11px] hover:bg-slate-200"
+                            >
+                              Cancel
+                            </button>
+                          </>
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
+      )}
+
       {/* 5. CONTACT INQUIRIES */}
       {tab === 'contact-requests' && (
         <div className="bg-white rounded-2xl p-6 border border-slate-200 shadow-xs space-y-4 animate-in fade-in">
@@ -814,7 +999,10 @@ export default function AdminDashboard() {
               <p className="text-xs text-slate-500">Add, view, and organize life-saver community camps.</p>
             </div>
             <button
-              onClick={() => setShowCampModal(true)}
+              onClick={() => {
+                resetCampForm();
+                setShowCampModal(true);
+              }}
               className="w-full sm:w-auto px-5 py-2.5 rounded-xl bg-brand-red text-white text-xs font-bold hover:bg-red-700 flex items-center justify-center gap-1.5 shadow-xs"
             >
               <PlusCircle className="w-4 h-4" />
@@ -826,21 +1014,42 @@ export default function AdminDashboard() {
             {campList.map((c) => (
               <div
                 key={c._id}
-                className="p-5 rounded-xl border border-slate-200 bg-white space-y-2 shadow-xs"
+                className="p-5 rounded-xl border border-slate-200 bg-white space-y-2.5 shadow-xs flex flex-col justify-between"
               >
-                <div className="flex items-center justify-between">
-                  <span className="text-xs font-bold text-brand-red">
-                    {new Date(c.date).toLocaleDateString()}
-                  </span>
-                  <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-50 text-emerald-800 border border-emerald-200">
-                    {c.status}
-                  </span>
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-bold text-brand-red">
+                      {new Date(c.date).toLocaleDateString()}
+                    </span>
+                    <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-50 text-emerald-800 border border-emerald-200">
+                      {c.status}
+                    </span>
+                  </div>
+                  <h4 className="font-bold text-sm text-slate-900">{c.campName}</h4>
+                  <p className="text-xs text-slate-500">{c.venue}, {c.city}</p>
+                  <p className="text-xs font-bold text-slate-700">
+                    Registrations: {c.registeredCount} / {c.registrationLimit}
+                  </p>
                 </div>
-                <h4 className="font-bold text-sm text-slate-900">{c.campName}</h4>
-                <p className="text-xs text-slate-500">{c.venue}, {c.city}</p>
-                <p className="text-xs font-bold text-slate-700">
-                  Registrations: {c.registeredCount} / {c.registrationLimit}
-                </p>
+                <div className="flex items-center gap-2 pt-2 border-t border-slate-100">
+                  <button
+                    type="button"
+                    onClick={() => handleOpenEditCamp(c)}
+                    className="flex-1 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-[11px] inline-flex items-center justify-center gap-1"
+                  >
+                    <Pencil className="w-3 h-3" />
+                    <span>Edit</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleDeleteCamp(c._id)}
+                    className="py-1.5 px-3 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 font-bold text-[11px] inline-flex items-center justify-center gap-1"
+                    aria-label={`Delete ${c.campName}`}
+                  >
+                    <Trash2 className="w-3 h-3" />
+                    <span>Delete</span>
+                  </button>
+                </div>
               </div>
             ))}
           </div>
@@ -858,10 +1067,16 @@ export default function AdminDashboard() {
 
       {/* MODAL: IMPORT DONORS JSON */}
       {showImportModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-slate-900/40 backdrop-blur-xs">
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Import Donors from JSON"
+          className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-slate-900/40 backdrop-blur-xs"
+        >
           <div className="bg-white rounded-2xl max-w-lg w-full p-5 sm:p-8 shadow-2xl border border-slate-200 space-y-4 max-h-[85vh] overflow-y-auto relative">
             <button
               type="button"
+              aria-label="Close import modal"
               onClick={() => setShowImportModal(false)}
               className="absolute top-5 right-5 p-1.5 rounded-full text-slate-400 hover:text-slate-600 hover:bg-slate-100"
             >
@@ -938,12 +1153,28 @@ export default function AdminDashboard() {
         </div>
       )}
 
-      {/* CREATE CAMP MODAL */}
+      {/* CREATE / EDIT CAMP MODAL */}
       {showCampModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/40 backdrop-blur-xs animate-in fade-in">
-          <div className="bg-white rounded-2xl max-w-lg w-full p-6 sm:p-8 shadow-2xl border border-slate-200 max-h-[90vh] overflow-y-auto">
-            <h3 className="text-xl font-bold text-slate-900 mb-4">
-              Add New Blood Donation Camp
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label={editingCampId ? 'Edit Donation Camp' : 'Add New Blood Donation Camp'}
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/40 backdrop-blur-xs animate-in fade-in"
+        >
+          <div className="bg-white rounded-2xl max-w-lg w-full p-6 sm:p-8 shadow-2xl border border-slate-200 max-h-[90vh] overflow-y-auto relative">
+            <button
+              type="button"
+              aria-label="Close camp modal"
+              onClick={() => {
+                setShowCampModal(false);
+                resetCampForm();
+              }}
+              className="absolute top-5 right-5 p-1.5 rounded-full text-slate-400 hover:text-slate-600 hover:bg-slate-100"
+            >
+              <X className="w-4 h-4" />
+            </button>
+            <h3 className="text-xl font-bold text-slate-900 mb-4 pr-8">
+              {editingCampId ? 'Edit Blood Donation Camp' : 'Add New Blood Donation Camp'}
             </h3>
             <form onSubmit={handleCreateCamp} className="space-y-4">
               <div>
@@ -1093,7 +1324,10 @@ export default function AdminDashboard() {
               <div className="flex justify-end gap-2 pt-3 border-t border-slate-100">
                 <button
                   type="button"
-                  onClick={() => setShowCampModal(false)}
+                  onClick={() => {
+                    setShowCampModal(false);
+                    resetCampForm();
+                  }}
                   className="px-4 py-2 rounded-xl text-xs font-bold text-slate-600 hover:bg-slate-100"
                 >
                   Cancel
@@ -1102,7 +1336,7 @@ export default function AdminDashboard() {
                   type="submit"
                   className="px-6 py-2 rounded-xl bg-brand-red text-white text-xs font-bold hover:bg-red-700 shadow-xs"
                 >
-                  Create Camp
+                  {editingCampId ? 'Save Changes' : 'Create Camp'}
                 </button>
               </div>
             </form>

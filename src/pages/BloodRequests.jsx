@@ -11,6 +11,7 @@ export default function BloodRequests() {
 
   const [requests, setRequests] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [fetchError, setFetchError] = useState('');
   const [total, setTotal] = useState(0);
   const [page, setPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
@@ -19,17 +20,18 @@ export default function BloodRequests() {
   const [priorityFilter, setPriorityFilter] = useState('All');
   const [bloodGroupFilter, setBloodGroupFilter] = useState('All');
   const [search, setSearch] = useState(sharedRequestId);
+  const [appliedSearch, setAppliedSearch] = useState(sharedRequestId);
 
-  const fetchRequests = async (overrideSearch) => {
+  const fetchRequests = async () => {
     setLoading(true);
+    setFetchError('');
     try {
-      const effectiveSearch = overrideSearch !== undefined ? overrideSearch : search;
       const params = {
         page,
         limit: 12,
         priority: priorityFilter !== 'All' ? priorityFilter : undefined,
         bloodGroup: bloodGroupFilter !== 'All' ? bloodGroupFilter : undefined,
-        search: effectiveSearch || undefined
+        search: appliedSearch || undefined
       };
       const res = await bloodRequestService.getAllRequests(params);
       if (res.success) {
@@ -39,6 +41,7 @@ export default function BloodRequests() {
       }
     } catch (err) {
       console.error('Error fetching blood requests:', err);
+      setFetchError(err.response?.data?.message || 'Unable to load blood requests right now.');
     } finally {
       setLoading(false);
     }
@@ -47,23 +50,26 @@ export default function BloodRequests() {
   useEffect(() => {
     if (sharedRequestId) {
       setSearch(sharedRequestId);
-      fetchRequests(sharedRequestId);
-    } else {
-      fetchRequests();
+      setAppliedSearch(sharedRequestId);
+      setPage(1);
     }
-  }, [priorityFilter, bloodGroupFilter, page, sharedRequestId]);
+  }, [sharedRequestId]);
+
+  useEffect(() => {
+    fetchRequests();
+  }, [priorityFilter, bloodGroupFilter, page, appliedSearch]);
 
   const handleClearSharedFilter = () => {
     setSearch('');
+    setAppliedSearch('');
     setPage(1);
     setSearchParams({});
-    fetchRequests('');
   };
 
   const handleSearchSubmit = (e) => {
     e.preventDefault();
     setPage(1);
-    fetchRequests();
+    setAppliedSearch(search.trim());
   };
 
   const bloodGroups = ['All', 'A+', 'A-', 'A1+', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-'];
@@ -175,6 +181,15 @@ export default function BloodRequests() {
             className="px-3 py-1.5 rounded-lg bg-white border border-red-200 text-brand-red font-bold hover:bg-red-100 transition-colors"
           >
             Show All Requests
+          </button>
+        </div>
+      )}
+
+      {fetchError && (
+        <div className="bg-rose-50 border border-rose-200 text-rose-900 rounded-2xl px-5 py-3 text-xs font-semibold flex items-center justify-between gap-2">
+          <span>{fetchError}</span>
+          <button type="button" onClick={fetchRequests} className="underline font-bold">
+            Retry
           </button>
         </div>
       )}
