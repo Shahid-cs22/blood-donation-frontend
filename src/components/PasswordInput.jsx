@@ -6,7 +6,7 @@ export default function PasswordInput({
   onChange,
   placeholder = 'Enter password',
   required = true,
-  className = 'w-full pl-11 pr-11 py-2.5 rounded-xl border border-slate-200 bg-white text-slate-900 text-sm focus:border-brand-red focus:ring-1 focus:ring-brand-red outline-none'
+  className = 'w-full pl-11 pr-11 py-2.5 rounded-xl border border-slate-200 bg-white text-slate-900 text-sm placeholder:text-slate-400 placeholder:opacity-45 focus:border-brand-red focus:ring-2 focus:ring-brand-red/15 outline-none transition-all'
 }) {
   const [visible, setVisible] = useState(false);
 
