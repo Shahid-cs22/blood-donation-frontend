@@ -1,11 +1,12 @@
 import React, { useState, useEffect } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { Mail, ArrowRight, ArrowLeft, KeyRound, RefreshCw } from 'lucide-react';
+import { Mail, ArrowRight, ArrowLeft, RefreshCw } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { authService } from '../services/authService';
 import EmailTypoNotice from './EmailTypoNotice';
 import PasswordInput from './PasswordInput';
 import OtpDeliveryStatusCard from './OtpDeliveryStatusCard';
+import AuthWaveShell, { AUTH_UNDERLINE_INPUT } from './AuthWaveShell';
 
 /**
  * Shared Forgot Password and Reset Password card.
@@ -179,149 +180,140 @@ export default function PasswordResetFlow({ initialMode = 'forgot' }) {
   };
 
   return (
-    <div className="auth-page min-h-screen py-16 px-4 sm:px-6 flex items-center justify-center">
-      <div className="auth-card max-w-md w-full bg-white rounded-2xl p-8 border border-slate-200 space-y-6 text-center">
-        <div className="w-16 h-16 rounded-xl bg-red-50 border border-red-200 text-brand-red flex items-center justify-center mx-auto shadow-xs">
-          <KeyRound className="w-8 h-8" />
-        </div>
+    <AuthWaveShell
+      headerLabel={isResetStage ? 'Reset Password' : 'Forgot Password'}
+      greeting={isResetStage ? 'Set New Password' : 'Forgot Password'}
+      subtitle={
+        isResetStage
+          ? 'Enter your 6-digit reset code and choose a new password.'
+          : 'Enter your registered email to receive a 6-digit code.'
+      }
+    >
+      <form
+        onSubmit={isResetStage ? handleResetSubmit : handleRequestCode}
+        className="space-y-4 text-left"
+      >
+        {/* Generated OTP / delivery status banner directly above Registered Email Address */}
+        <OtpDeliveryStatusCard
+          devOtp={devOtp}
+          emailDelivered={emailDelivered}
+          deliveryError={deliveryError}
+          email={email.trim()}
+          onAutoFill={(code) => setOtp(code)}
+        />
 
         <div>
-          <h2 className="text-2xl font-extrabold text-slate-900">
-            {isResetStage ? 'Reset Your Password' : 'Forgot Password'}
-          </h2>
-          <p className="text-xs text-slate-500 mt-1">
-            {isResetStage
-              ? 'Enter the 6-digit reset code and choose a new password.'
-              : 'Enter your email to receive a 6-digit password reset code.'}
-          </p>
-        </div>
-
-        <form
-          onSubmit={isResetStage ? handleResetSubmit : handleRequestCode}
-          className="space-y-4 text-left"
-        >
-          {/* Generated OTP / delivery status banner directly above Registered Email Address */}
-          <OtpDeliveryStatusCard
-            devOtp={devOtp}
-            emailDelivered={emailDelivered}
-            deliveryError={deliveryError}
-            email={email.trim()}
-            onAutoFill={(code) => setOtp(code)}
-          />
-
-          <div>
-            <label
-              htmlFor="forgot-password-email"
-              className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1"
-            >
-              Registered Email Address
-            </label>
-            <div className="relative">
-              <Mail className="w-4 h-4 text-slate-400 absolute left-4 top-1/2 -translate-y-1/2" />
-              <input
-                type="email"
-                id="forgot-password-email"
-                required
-                autoComplete="email"
-                placeholder="e.g. rahul@example.com"
-                value={email}
-                onChange={(e) => handleEmailChange(e.target.value)}
-                className="w-full pl-11 pr-4 py-2.5 rounded-xl border border-slate-200 bg-white text-slate-900 text-sm focus:border-brand-red focus:ring-1 focus:ring-brand-red outline-none"
-              />
-            </div>
-            <EmailTypoNotice
-              email={email}
-              onApply={(corrected) => handleEmailChange(corrected)}
+          <label
+            htmlFor="forgot-password-email"
+            className="block text-[11px] font-bold text-slate-500 uppercase tracking-wider mb-1"
+          >
+            Registered Email Address
+          </label>
+          <div className="relative">
+            <Mail className="w-4 h-4 text-slate-400/80 absolute left-1 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <input
+              type="email"
+              id="forgot-password-email"
+              required
+              autoComplete="email"
+              placeholder="e.g. name@gmail.com"
+              value={email}
+              onChange={(e) => handleEmailChange(e.target.value)}
+              className={AUTH_UNDERLINE_INPUT}
             />
           </div>
+          <EmailTypoNotice
+            email={email}
+            onApply={(corrected) => handleEmailChange(corrected)}
+          />
+        </div>
 
-          {!isResetStage ? (
+        {!isResetStage ? (
+          <button
+            type="submit"
+            disabled={loading}
+            className="w-full py-3 rounded-xl bg-brand-red text-white text-xs font-bold hover:bg-red-700 shadow-md shadow-brand-red/20 flex items-center justify-center gap-2 disabled:opacity-50 transition-all mt-2"
+          >
+            <span>{loading ? 'Sending Code...' : 'Send Reset Code'}</span>
+            <ArrowRight className="w-4 h-4" />
+          </button>
+        ) : (
+          <>
+            <div>
+              <div className="flex items-center justify-between mb-1">
+                <label
+                  htmlFor="reset-otp-code"
+                  className="block text-[11px] font-bold text-slate-500 uppercase tracking-wider"
+                >
+                  6-Digit Reset Code
+                </label>
+                <button
+                  type="button"
+                  disabled={timer > 0 || resending}
+                  onClick={handleResend}
+                  className="inline-flex items-center gap-1 text-xs font-semibold text-brand-red hover:text-[#a62422] disabled:text-slate-400 disabled:cursor-not-allowed transition-colors"
+                >
+                  <RefreshCw className={`w-3 h-3 ${resending ? 'animate-spin' : ''}`} />
+                  <span>
+                    {resending ? 'Sending...' : timer > 0 ? `Resend in ${timer}s` : 'Resend Code'}
+                  </span>
+                </button>
+              </div>
+              <input
+                id="reset-otp-code"
+                type="text"
+                required
+                maxLength={6}
+                placeholder="••••••"
+                value={otp}
+                onChange={(e) => setOtp(e.target.value.replace(/\D/g, ''))}
+                className="w-full px-3 py-2.5 border-0 border-b border-slate-200 rounded-none bg-transparent text-slate-900 text-center text-xl font-bold tracking-[0.3em] placeholder:text-slate-400 placeholder:opacity-45 focus:border-brand-red focus:ring-0 outline-none transition-colors"
+              />
+            </div>
+
+            <div>
+              <label className="sr-only">New Password</label>
+              <PasswordInput
+                variant="underline"
+                autoComplete="new-password"
+                placeholder="New Password (min. 6 characters)"
+                value={newPassword}
+                onChange={(e) => setNewPassword(e.target.value)}
+              />
+            </div>
+
+            <div>
+              <label className="sr-only">Confirm New Password</label>
+              <PasswordInput
+                variant="underline"
+                autoComplete="new-password"
+                placeholder="Confirm New Password"
+                value={confirmPassword}
+                onChange={(e) => setConfirmPassword(e.target.value)}
+              />
+            </div>
+
             <button
               type="submit"
               disabled={loading}
-              className="w-full py-3.5 rounded-xl bg-brand-red text-white text-xs font-bold hover:bg-red-700 shadow-xs flex items-center justify-center gap-2 disabled:opacity-50 transition-all mt-4"
+              className="w-full py-3 rounded-xl bg-brand-red text-white text-xs font-bold hover:bg-red-700 shadow-md shadow-brand-red/20 flex items-center justify-center gap-2 disabled:opacity-50 transition-all mt-2"
             >
-              <span>{loading ? 'Sending Code...' : 'Send Reset Code'}</span>
+              <span>{loading ? 'Updating Password...' : 'Reset Password'}</span>
               <ArrowRight className="w-4 h-4" />
             </button>
-          ) : (
-            <>
-              <div>
-                <div className="flex items-center justify-between mb-1.5">
-                  <label
-                    htmlFor="reset-otp-code"
-                    className="block text-xs font-bold text-slate-700 uppercase tracking-wider"
-                  >
-                    6-Digit Reset Code
-                  </label>
-                  <button
-                    type="button"
-                    disabled={timer > 0 || resending}
-                    onClick={handleResend}
-                    className="inline-flex items-center gap-1 text-xs font-semibold text-brand-red hover:text-[#a62422] disabled:text-slate-400 disabled:cursor-not-allowed transition-colors"
-                  >
-                    <RefreshCw className={`w-3 h-3 ${resending ? 'animate-spin' : ''}`} />
-                    <span>
-                      {resending ? 'Sending...' : timer > 0 ? `Resend in ${timer}s` : 'Resend Code'}
-                    </span>
-                  </button>
-                </div>
-                <input
-                  id="reset-otp-code"
-                  type="text"
-                  required
-                  maxLength={6}
-                  placeholder="••••••"
-                  value={otp}
-                  onChange={(e) => setOtp(e.target.value.replace(/\D/g, ''))}
-                  className="w-full px-4 py-2.5 rounded-xl border border-slate-200 bg-white text-slate-900 text-center text-xl font-bold tracking-widest focus:border-brand-red focus:ring-1 focus:ring-brand-red outline-none transition-colors"
-                />
-              </div>
+          </>
+        )}
+      </form>
 
-              <div>
-                <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
-                  New Password
-                </label>
-                <PasswordInput
-                  placeholder="At least 6 characters"
-                  value={newPassword}
-                  onChange={(e) => setNewPassword(e.target.value)}
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
-                  Confirm New Password
-                </label>
-                <PasswordInput
-                  placeholder="Re-enter new password"
-                  value={confirmPassword}
-                  onChange={(e) => setConfirmPassword(e.target.value)}
-                />
-              </div>
-
-              <button
-                type="submit"
-                disabled={loading}
-                className="w-full py-3.5 rounded-xl bg-brand-red text-white text-xs font-bold hover:bg-red-700 shadow-xs flex items-center justify-center gap-2 disabled:opacity-50 transition-all mt-4"
-              >
-                <span>{loading ? 'Updating Password...' : 'Reset Password'}</span>
-                <ArrowRight className="w-4 h-4" />
-              </button>
-            </>
-          )}
-        </form>
-
-        <div className="pt-2 text-center">
-          <Link
-            to="/login"
-            className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-500 hover:text-brand-red transition-colors"
-          >
-            <ArrowLeft className="w-3.5 h-3.5" />
-            <span>Back to Login</span>
-          </Link>
-        </div>
+      <div className="pt-2 text-center">
+        <Link
+          to="/login"
+          className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-500 hover:text-brand-red transition-colors"
+        >
+          <ArrowLeft className="w-3.5 h-3.5" />
+          <span>Back to Login</span>
+        </Link>
       </div>
-    </div>
+    </AuthWaveShell>
   );
 }

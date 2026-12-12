@@ -3,12 +3,9 @@ import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { User, Mail, Phone, ArrowRight } from 'lucide-react';
 import PasswordInput from '../components/PasswordInput';
 import EmailTypoNotice from '../components/EmailTypoNotice';
-import AuthWaveShell from '../components/AuthWaveShell';
+import AuthWaveShell, { AUTH_UNDERLINE_INPUT } from '../components/AuthWaveShell';
 import toast from 'react-hot-toast';
 import { authService } from '../services/authService';
-
-const UNDERLINE_INPUT =
-  'w-full pl-8 pr-3 py-2.5 border-0 border-b border-slate-200 rounded-none bg-transparent text-slate-900 text-sm placeholder:text-slate-400 placeholder:opacity-45 focus:border-brand-red focus:ring-0 outline-none transition-colors';
 
 export default function Register() {
   const location = useLocation();
@@ -101,7 +98,7 @@ export default function Register() {
               placeholder="Full Name"
               value={formData.name}
               onChange={updateField('name')}
-              className={UNDERLINE_INPUT}
+              className={AUTH_UNDERLINE_INPUT}
             />
           </div>
         </div>
@@ -120,7 +117,7 @@ export default function Register() {
               placeholder="Email Address"
               value={formData.email}
               onChange={updateField('email')}
-              className={UNDERLINE_INPUT}
+              className={AUTH_UNDERLINE_INPUT}
             />
           </div>
           <EmailTypoNotice
@@ -143,7 +140,7 @@ export default function Register() {
               placeholder="Mobile Number"
               value={formData.mobileNumber}
               onChange={updateField('mobileNumber')}
-              className={UNDERLINE_INPUT}
+              className={AUTH_UNDERLINE_INPUT}
             />
           </div>
         </div>

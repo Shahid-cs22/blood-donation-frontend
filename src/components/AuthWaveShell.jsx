@@ -2,8 +2,11 @@ import React from 'react';
 import { Link } from 'react-router-dom';
 import { Droplet } from 'lucide-react';
 
+export const AUTH_UNDERLINE_INPUT =
+  'w-full pl-8 pr-3 py-2.5 border-0 border-b border-slate-200 rounded-none bg-transparent text-slate-900 text-sm placeholder:text-slate-400 placeholder:opacity-45 focus:border-brand-red focus:ring-0 outline-none transition-colors';
+
 /**
- * Shared mobile-first wavy Crimson Red card layout for Sign In and Sign Up.
+ * Shared mobile-first borderless wavy Crimson Red card layout for auth pages.
  */
 export default function AuthWaveShell({
   headerLabel,
@@ -13,7 +16,7 @@ export default function AuthWaveShell({
 }) {
   return (
     <div className="auth-page min-h-screen py-10 px-4 sm:px-6 flex items-center justify-center">
-      <div className="auth-card max-w-[420px] w-full bg-white rounded-[30px] border border-slate-200/90 shadow-2xl overflow-hidden">
+      <div className="auth-card max-w-[420px] w-full bg-white rounded-[30px] border-0 shadow-2xl overflow-hidden">
         {/* Top Wavy Crimson Header */}
         <div className="relative bg-gradient-to-br from-[#530404] via-[#991B1B] to-[#BB2B29] pt-8 pb-16 px-6 text-center text-white">
           <Link
