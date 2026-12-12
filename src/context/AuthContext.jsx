@@ -1,43 +1,36 @@
 import React, { createContext, useContext, useState, useEffect, useRef, useCallback } from 'react';
 import { authService } from '../services/authService';
+import {
+  getAuthToken,
+  getStoredAuthJson,
+  isPersistentSession,
+  saveAuthSession,
+  updateStoredAuthUser,
+  updateStoredDonorProfile,
+  clearAuthSession
+} from '../utils/authStorage';
 
 const AuthContext = createContext();
 
-const parseStoredJson = (key) => {
-  try {
-    const saved = localStorage.getItem(key);
-    return saved ? JSON.parse(saved) : null;
-  } catch {
-    localStorage.removeItem(key);
-    return null;
-  }
-};
-
 export const AuthProvider = ({ children }) => {
-  const [user, setUser] = useState(() => parseStoredJson('user'));
-  const [donorProfile, setDonorProfile] = useState(() => parseStoredJson('donorProfile'));
-  const [token, setToken] = useState(() => localStorage.getItem('token') || null);
+  const [user, setUser] = useState(() => getStoredAuthJson('user'));
+  const [donorProfile, setDonorProfile] = useState(() => getStoredAuthJson('donorProfile'));
+  const [token, setToken] = useState(() => getAuthToken());
   const [loading, setLoading] = useState(true);
   const skipNextCheckRef = useRef(false);
+  const persistentRef = useRef(isPersistentSession());
 
   const clearSessionState = useCallback(() => {
     setUser(null);
     setToken(null);
     setDonorProfile(null);
-    localStorage.removeItem('token');
-    localStorage.removeItem('user');
-    localStorage.removeItem('donorProfile');
+    clearAuthSession();
   }, []);
 
   const syncUserStorage = useCallback((userData, donorData) => {
     setUser(userData);
     setDonorProfile(donorData || null);
-    localStorage.setItem('user', JSON.stringify(userData));
-    if (donorData) {
-      localStorage.setItem('donorProfile', JSON.stringify(donorData));
-    } else {
-      localStorage.removeItem('donorProfile');
-    }
+    updateStoredAuthUser(userData, donorData);
   }, []);
 
   useEffect(() => {
@@ -72,7 +65,6 @@ export const AuthProvider = ({ children }) => {
       } catch (error) {
         const status = error.response?.status;
         console.error('Session validation error:', error.message);
-        // Only invalidate session on explicit auth failure; preserve state on transient network/5xx errors
         if (active && (status === 401 || status === 403)) {
           clearSessionState();
         }
@@ -87,11 +79,18 @@ export const AuthProvider = ({ children }) => {
     };
   }, [token, syncUserStorage, clearSessionState]);
 
-  const loginUser = (userData, userToken, donorData = null) => {
+  const loginUser = (userData, userToken, donorData = null, rememberMe = true) => {
     skipNextCheckRef.current = true;
+    persistentRef.current = Boolean(rememberMe);
+    saveAuthSession({
+      token: userToken,
+      user: userData,
+      donorProfile: donorData,
+      persistent: persistentRef.current
+    });
     setToken(userToken);
-    localStorage.setItem('token', userToken);
-    syncUserStorage(userData, donorData);
+    setUser(userData);
+    setDonorProfile(donorData || null);
   };
 
   const logout = async () => {
@@ -116,11 +115,7 @@ export const AuthProvider = ({ children }) => {
 
   const updateDonorLocally = (donor) => {
     setDonorProfile(donor || null);
-    if (donor) {
-      localStorage.setItem('donorProfile', JSON.stringify(donor));
-    } else {
-      localStorage.removeItem('donorProfile');
-    }
+    updateStoredDonorProfile(donor);
   };
 
   const value = {

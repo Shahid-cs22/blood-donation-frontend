@@ -1,18 +1,25 @@
 import React, { useState } from 'react';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
-import { Droplet, Mail, ArrowRight } from 'lucide-react';
+import { Mail, ArrowRight } from 'lucide-react';
 import PasswordInput from '../components/PasswordInput';
+import AuthWaveShell from '../components/AuthWaveShell';
 import toast from 'react-hot-toast';
 import { authService } from '../services/authService';
 import { useAuth } from '../context/AuthContext';
+import { getRememberedEmail, setRememberedEmail } from '../utils/authStorage';
+
+const UNDERLINE_INPUT =
+  'w-full pl-8 pr-3 py-2.5 border-0 border-b border-slate-200 rounded-none bg-transparent text-slate-900 text-sm placeholder:text-slate-400 placeholder:opacity-45 focus:border-brand-red focus:ring-0 outline-none transition-colors';
 
 export default function Login() {
   const navigate = useNavigate();
   const location = useLocation();
   const { loginUser } = useAuth();
 
-  const [email, setEmail] = useState('');
+  const savedEmail = getRememberedEmail();
+  const [email, setEmail] = useState(savedEmail);
   const [password, setPassword] = useState('');
+  const [rememberMe, setRememberMe] = useState(savedEmail ? true : true);
   const [loading, setLoading] = useState(false);
 
   const from = location.state?.from
@@ -29,10 +36,16 @@ export default function Login() {
 
     setLoading(true);
     try {
-      const res = await authService.login({ email, password });
+      const normalizedEmail = email.trim();
+      const res = await authService.login({
+        email: normalizedEmail,
+        password,
+        rememberMe
+      });
       if (res.success) {
+        setRememberedEmail(rememberMe ? normalizedEmail : '');
         toast.success(res.message || 'Login successful!');
-        loginUser(res.user, res.token, res.donorProfile);
+        loginUser(res.user, res.token, res.donorProfile, rememberMe);
         navigate(from, { replace: true });
       }
     } catch (err) {
@@ -57,84 +70,78 @@ export default function Login() {
   };
 
   return (
-    <div className="min-h-screen py-16 px-4 sm:px-6 flex items-center justify-center bg-slate-50">
-      <div className="max-w-md w-full bg-white rounded-2xl p-8 border border-slate-200 shadow-xl space-y-6">
-        
-        {/* Logo */}
-        <div className="text-center space-y-2">
-          <Link to="/" className="inline-flex items-center gap-2 group">
-            <div className="w-10 h-10 rounded-xl bg-brand-red flex items-center justify-center text-white shadow-xs">
-              <Droplet className="w-5 h-5 fill-white" />
-            </div>
-            <span className="text-2xl font-black text-slate-900">
-              Blood<span className="text-brand-red">Hero</span>
-            </span>
-          </Link>
-          <h2 className="text-2xl font-extrabold text-slate-900">
-            Welcome Back
-          </h2>
-          <p className="text-xs text-slate-500">
-            Sign in to manage your donations, blood requests, and donor profile.
-          </p>
-        </div>
-
-        {/* Form */}
-        <form onSubmit={handleSubmit} className="space-y-4">
-          <div>
-            <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
-              Email Address
-            </label>
-            <div className="relative">
-              <Mail className="w-4 h-4 text-slate-400 absolute left-4 top-1/2 -translate-y-1/2" />
-              <input
-                type="email"
-                required
-                placeholder="e.g. rahul@example.com"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                className="w-full pl-11 pr-4 py-2.5 rounded-xl border border-slate-200 bg-white text-slate-900 text-sm focus:border-brand-red focus:ring-1 focus:ring-brand-red outline-none"
-              />
-            </div>
-          </div>
-
-          <div>
-            <div className="flex items-center justify-between mb-1">
-              <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider">
-                Password
-              </label>
-              <Link
-                to="/forgot-password"
-                className="text-xs text-brand-red font-semibold hover:underline"
-              >
-                Forgot Password?
-              </Link>
-            </div>
-            <PasswordInput
-              placeholder="Enter password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
+    <AuthWaveShell
+      headerLabel="Sign In"
+      greeting="Welcome Back!"
+      subtitle="Sign in with your verified BloodHero account"
+    >
+      <form onSubmit={handleSubmit} className="space-y-5">
+        <div>
+          <label htmlFor="login-email" className="sr-only">
+            Email Address
+          </label>
+          <div className="relative">
+            <Mail className="w-4 h-4 text-slate-400/80 absolute left-1 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <input
+              id="login-email"
+              type="email"
+              required
+              autoComplete="email"
+              placeholder="Email Address"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              className={UNDERLINE_INPUT}
             />
           </div>
+        </div>
 
-          <button
-            type="submit"
-            disabled={loading}
-            className="w-full py-3 rounded-xl bg-brand-red text-white text-xs font-bold hover:bg-red-700 shadow-xs flex items-center justify-center gap-2 disabled:opacity-50 transition-all mt-4"
+        <div>
+          <label className="sr-only">Password</label>
+          <PasswordInput
+            variant="underline"
+            autoComplete="current-password"
+            placeholder="Password"
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+          />
+        </div>
+
+        {/* Remember Me & Forgot Password Row */}
+        <div className="flex items-center justify-between gap-2 pt-0.5 text-xs">
+          <label className="inline-flex items-center gap-2 text-slate-500 cursor-pointer select-none">
+            <input
+              type="checkbox"
+              checked={rememberMe}
+              onChange={(e) => setRememberMe(e.target.checked)}
+              className="w-3.5 h-3.5 rounded border-slate-300 text-brand-red focus:ring-brand-red accent-brand-red"
+            />
+            <span>Remember me</span>
+          </label>
+
+          <Link
+            to="/forgot-password"
+            className="text-brand-red font-semibold hover:underline"
           >
-            <span>{loading ? 'Signing In...' : 'Log In'}</span>
-            <ArrowRight className="w-4 h-4" />
-          </button>
-        </form>
-
-        {/* Footer */}
-        <div className="text-center pt-2 border-t border-slate-100 text-xs text-slate-500">
-          Don't have an account yet?{' '}
-          <Link to="/register" className="font-bold text-brand-red hover:underline">
-            Register Here
+            Forgot Password?
           </Link>
         </div>
 
+        <button
+          type="submit"
+          disabled={loading}
+          className="w-full py-3 rounded-xl bg-brand-red text-white text-xs font-bold hover:bg-red-700 shadow-md shadow-brand-red/20 flex items-center justify-center gap-2 disabled:opacity-50 transition-all"
+        >
+          <span>{loading ? 'Signing In...' : 'Log In'}</span>
+          <ArrowRight className="w-4 h-4" />
+        </button>
+      </form>
+
+      <div className="text-center pt-2 text-xs text-slate-500">
+        Don&apos;t have an account?{' '}
+        <Link to="/register" className="font-bold text-brand-red hover:underline">
+          Signup
+        </Link>
       </div>
-    </div>
+    </AuthWaveShell>
   );
 }
