@@ -49,7 +49,7 @@ textarea {
 
 button:focus-visible,
 a:focus-visible,
-input:focus-visible,
+input:not(.auth-underline-input):focus-visible,
 select:focus-visible,
 textarea:focus-visible {
   outline: 3px solid rgba(180, 35, 50, 0.35);
@@ -62,11 +62,18 @@ textarea {
   transition: border-color 160ms ease, box-shadow 160ms ease, background-color 160ms ease;
 }
 
-input:not([type='checkbox']):not([type='radio']):not([type='file']):focus,
+input:not([type='checkbox']):not([type='radio']):not([type='file']):not(.auth-underline-input):focus,
 select:focus,
 textarea:focus {
   border-color: var(--brand-red) !important;
   box-shadow: 0 0 0 4px rgba(180, 35, 50, 0.1);
+}
+
+.auth-underline-input:focus,
+.auth-underline-input:focus-visible {
+  outline: none !important;
+  border-bottom-color: var(--brand-red) !important;
+  box-shadow: 0 1.5px 0 0 var(--brand-red) !important;
 }
 
 ::selection {

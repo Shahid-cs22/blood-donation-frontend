@@ -267,7 +267,7 @@ export default function PasswordResetFlow({ initialMode = 'forgot' }) {
                 placeholder="••••••"
                 value={otp}
                 onChange={(e) => setOtp(e.target.value.replace(/\D/g, ''))}
-                className="w-full px-3 py-2.5 border-0 border-b border-slate-200 rounded-none bg-transparent text-slate-900 text-center text-xl font-bold tracking-[0.3em] placeholder:text-slate-400 placeholder:opacity-45 focus:border-brand-red focus:ring-0 outline-none transition-colors"
+                className="auth-underline-input w-full px-3 py-2.5 border-0 border-b border-slate-200 rounded-none bg-transparent text-slate-900 text-center text-xl font-bold tracking-[0.3em] placeholder:text-slate-400 placeholder:opacity-45 focus:border-brand-red focus:ring-0 outline-none transition-colors"
               />
             </div>
 
